@@ -8,6 +8,10 @@
 
 ## Try the sample
 
+[Desktop view](docs/desktop.webp) · [Mobile view](docs/mobile.webp)
+
+![Audit overview showing potential recovery, category amounts and the invoice ledger](docs/desktop.webp)
+
 The included dataset contains **17 invoices from six vendors**. It produces **nine findings** and **$5,842.80** in potential credits. This is a regression fixture. A flag needs review against the contract and original invoice before any payment decision.
 
 For example, a case of mozzarella goes from six 5 lb packs to four. At $96 per case the unit cost rises from $3.20 to $4.80 per lb. The pack comparison catches the change even though the case price stays flat.

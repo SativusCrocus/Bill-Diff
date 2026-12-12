@@ -1,547 +1,425 @@
-import sampleInvoices from "@fixtures/sample_90d_invoices.json";
+import sample from "@fixtures/sample_90d_invoices.json";
 import {
-  CacheEd2Registry,
+  runDiffEngine,
+  formatCents as money,
   emitDisputeEmails,
-  formatCents,
-  runDiffEngine
 } from "@core/index";
-import { extractPdfTextInBrowser } from "./pdf_worker";
-
-const API_BASE = import.meta.env?.VITE_API_BASE ?? "http://localhost:8000";
-const FREE_TIER_MAX_PDFS = 3;
-
-const registry = new CacheEd2Registry();
-let latestReport = null;
-let activeCategory = "ALL";
-let currentDisputes = new Map();
-let activeDispute = null;
-
-// DOM bindings
-const dropzone = document.getElementById("dropzone");
-const fileInput = document.getElementById("file-input");
-const browseBtn = document.getElementById("browse-files-btn");
-const loadSampleBtn = document.getElementById("load-sample-btn");
-const statusBar = document.getElementById("status-bar");
-const freeTierNotice = document.getElementById("free-tier-notice");
-const resultsSection = document.getElementById("results-section");
-
-const kpiRecoverable = document.getElementById("kpi-recoverable");
-const kpiRecoverableSub = document.getElementById("kpi-recoverable-sub");
-const kpiCreep = document.getElementById("kpi-creep");
-const kpiCreepCount = document.getElementById("kpi-creep-count");
-const kpiShrink = document.getElementById("kpi-shrink");
-const kpiShrinkCount = document.getElementById("kpi-shrink-count");
-const kpiFeesMath = document.getElementById("kpi-fees-math");
-const kpiLatency = document.getElementById("kpi-latency");
-const suppressedBanner = document.getElementById("suppressed-banner");
-const ledgerGroups = document.getElementById("ledger-groups");
-const categoryFilters = document.getElementById("category-filters");
-
-// Dispute Drawer elements
-const disputeBackdrop = document.getElementById("dispute-backdrop");
-const disputeDrawer = document.getElementById("dispute-drawer");
-const drawerTitle = document.getElementById("drawer-title");
-const drawerSummary = document.getElementById("drawer-summary");
-const drawerEmailBody = document.getElementById("drawer-email-body");
-const drawerMailtoLink = document.getElementById("drawer-mailto-link");
-const drawerCopyBtn = document.getElementById("drawer-copy-btn");
-const drawerSmtpBtn = document.getElementById("drawer-smtp-btn");
-const drawerActionStatus = document.getElementById("drawer-action-status");
-
-// Stripe Checkout Modal elements
-const checkoutModal = document.getElementById("checkout-modal");
-const checkoutModalTitle = document.getElementById("checkout-modal-title");
-const checkoutPlanInput = document.getElementById("checkout-plan-input");
-const checkoutSubmitBtn = document.getElementById("checkout-submit-btn");
-const checkoutForm = document.getElementById("checkout-form");
-const checkoutResult = document.getElementById("checkout-result");
-
-const CATEGORY_META = {
-  UNIT_PRICE_CREEP: {
-    title: "Unit-Price Creep",
-    subtitle: "Silent rate hikes above rolling 90d/365d anchor + vertical deadband"
-  },
-  SHRINKFLATION: {
-    title: "Pack-Size Shrinkflation",
-    subtitle: "Hidden pack reduction (e.g., 6/5 LB → 4/5 LB) at unchanged case price"
-  },
-  STEALTH_FEES: {
-    title: "Stealth Unapproved Fees",
-    subtitle: "Net-new accessorials (N ≥ 2 prior invoices = 0) & fuel surcharges over EIA diesel"
-  },
-  MATH_AND_DUPES: {
-    title: "Math & Near-Duplicate Errors",
-    subtitle: "Horizontal/vertical checksum failures & fuzzy duplicate re-bills (±$0.01, ±7d)"
-  }
-};
-
-function classifyAnomaly(anomaly) {
-  if (anomaly.anomaly_type === "SHRINKFLATION") return "SHRINKFLATION";
-  if (
-    anomaly.anomaly_type === "NEW_UNAPPROVED_FEE" ||
-    anomaly.metadata?.eia_series_id
-  ) {
-    return "STEALTH_FEES";
-  }
-  if (
-    anomaly.anomaly_type === "ARITHMETIC_ERROR" ||
-    anomaly.anomaly_type === "FUZZY_DUPLICATE"
-  ) {
-    return "MATH_AND_DUPES";
-  }
-  return "UNIT_PRICE_CREEP";
-}
-
-function setStatus(message) {
-  statusBar.textContent = message;
-  statusBar.classList.remove("hidden");
-}
-
-function parseCsvInvoices(csvText, filename) {
-  const rows = csvText
-    .split(/\r?\n/)
-    .map((r) => r.trim())
-    .filter(Boolean);
-  if (rows.length < 2) return [];
-
-  const headers = rows[0].split(",").map((h) => h.trim().toLowerCase());
-  const idx = (name) => headers.indexOf(name);
-  const byInvoice = new Map();
-
-  for (let i = 1; i < rows.length; i++) {
-    const cols = rows[i].split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-    const invoiceNumber = cols[idx("invoice_number")] || `CSV-${i}`;
-    const vendorName = cols[idx("vendor_name")] || "CSV Vendor";
-    const invoiceDate =
-      cols[idx("invoice_date")] || new Date().toISOString().slice(0, 10);
-    const vertical = cols[idx("vertical")] || "staples";
-
-    if (!byInvoice.has(invoiceNumber)) {
-      byInvoice.set(invoiceNumber, {
-        invoice_id: `csv-${invoiceNumber}`,
-        invoice_number: invoiceNumber,
-        vendor_name: vendorName,
-        vertical,
-        document_type: "INVOICE",
-        invoice_date: invoiceDate,
-        service_date: invoiceDate,
-        total_stated: 0,
-        source_filename: filename,
-        lines: []
-      });
-    }
-
-    const doc = byInvoice.get(invoiceNumber);
-    const qty = Number.parseFloat(cols[idx("quantity")] || "1") || 1;
-    const unitPrice = Number.parseFloat(cols[idx("billed_unit_price")] || "0") || 0;
-    const ext = Number.parseFloat(cols[idx("billed_extended")] || String(qty * unitPrice)) || 0;
-
-    doc.lines.push({
-      line_number: doc.lines.length + 1,
-      page_number: 1,
-      line_type: (cols[idx("line_type")] || "PRODUCT").toUpperCase(),
-      vendor_sku: cols[idx("vendor_sku")] || undefined,
-      description: cols[idx("description")] || "Line Item",
-      quantity: qty,
-      uom: cols[idx("uom")] || "EA",
-      pack_size: cols[idx("pack_size")] || undefined,
-      actual_weight: cols[idx("actual_weight")]
-        ? Number.parseFloat(cols[idx("actual_weight")])
-        : undefined,
-      billed_unit_price: unitPrice,
-      billed_extended: ext
-    });
-    doc.total_stated = Number((doc.total_stated + ext).toFixed(2));
-  }
-
-  return Array.from(byInvoice.values());
-}
-
-function renderReport(report, latencyMs) {
-  latestReport = report;
-  resultsSection.classList.remove("hidden");
-
-  const buckets = {
-    UNIT_PRICE_CREEP: [],
-    SHRINKFLATION: [],
-    STEALTH_FEES: [],
-    MATH_AND_DUPES: []
-  };
-
-  for (const anomaly of report.anomalies) {
-    buckets[classifyAnomaly(anomaly)].push(anomaly);
-  }
-
-  const sumCents = (arr) => arr.reduce((acc, item) => acc + item.overcharge_cents, 0n);
-  const creepCents = sumCents(buckets.UNIT_PRICE_CREEP);
-  const shrinkCents = sumCents(buckets.SHRINKFLATION);
-  const feesAndMathCents =
-    sumCents(buckets.STEALTH_FEES) + sumCents(buckets.MATH_AND_DUPES);
-
-  kpiRecoverable.textContent = formatCents(report.net_recoverable_cents);
-  kpiRecoverableSub.textContent = `${report.invoices_analyzed} invoices audited · 100% in-browser`;
-  kpiCreep.textContent = formatCents(creepCents);
-  kpiCreepCount.textContent = `${buckets.UNIT_PRICE_CREEP.length} line(s) flagged`;
-  kpiShrink.textContent = formatCents(shrinkCents);
-  kpiShrinkCount.textContent = `${buckets.SHRINKFLATION.length} pack-size trap(s)`;
-  kpiFeesMath.textContent = formatCents(feesAndMathCents);
-  kpiLatency.textContent = `${latencyMs.toFixed(1)} ms local browser math`;
-
-  // Precompute dispute emails for instant 1-click drawer opening
-  const emails = emitDisputeEmails(report.anomalies, {
-    buyerOrgName: "Your Organization",
-    apContactName: "AP Audit Team",
-    apReplyToEmail: "ap@company.com"
-  });
-  currentDisputes = new Map(
-    emails.map((e) => [`${e.vendor_name}::${e.invoice_number}`, e])
+import Papa from "papaparse";
+import { readFiles } from "./imports";
+const $ = (id) => document.getElementById(id);
+const escape = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
   );
+const paths = {
+  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  file: "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h5",
+  shield: "M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6",
+  help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17v.1",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.1",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  plus: "M12 4v16M4 12h16",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+  filter: "M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z",
+  close: "M5 5l14 14M19 5 5 19",
+  arrow: "M9 6l6 6-6 6",
+  upload: "M12 16V4M6 10l6-6 6 6M3 16v5h18v-5",
+  calendar: "M3 5h18v16H3zM3 10h18M7 3v4M17 3v4",
+};
+const icon = (k) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((i) => (i.innerHTML = icon(i.dataset.icon)));
+$("waves").innerHTML = Array.from(
+  { length: 46 },
+  (_, i) =>
+    `<path d="M ${110 + i * 3} 285 C 290 ${210 - i * 5}, 390 ${370 - i * 7}, 545 ${-36 + i * 5}" fill="none" stroke="#c5fc78" stroke-width=".95" opacity="${0.22 + i * 0.009}"/>`,
+).join("");
+const names = [
+  "Price increase",
+  "Possible duplicate",
+  "Fees & surcharges",
+  "Pack reduction",
+  "Math error",
+];
+const types = [
+  "PRICE_CREEP",
+  "FUZZY_DUPLICATE",
+  "NEW_UNAPPROVED_FEE",
+  "SHRINKFLATION",
+  "ARITHMETIC_ERROR",
+];
+const group = (a) =>
+  a.metadata?.eia_series_id ? 2 : types.indexOf(a.anomaly_type);
+const label = (a) =>
+  a.metadata?.eia_series_id ? "Fuel surcharge" : names[group(a)];
 
-  renderSuppressedControls(report.suppressed_controls);
-  renderLedgerGroups(buckets);
-}
-
-function renderSuppressedControls(controls) {
-  if (!controls || controls.length === 0) {
-    suppressedBanner.classList.add("hidden");
-    return;
-  }
-
-  suppressedBanner.classList.remove("hidden");
-  suppressedBanner.innerHTML = controls
-    .map(
-      (c) => `
-      <div class="suppressed-item">
-        <div class="suppressed-badge-row">
-          <span class="suppressed-pill">✓ SUPPRESSED FALSE POSITIVE · $0.00 VARIANCE</span>
-          <strong>${escapeHtml(c.vendor_name)} · #${escapeHtml(c.invoice_number)} · ${escapeHtml(c.description)}</strong>
-        </div>
-        <div class="suppressed-detail">
-          ${escapeHtml(c.reason)}
-          ${
-            c.naive_case_unit_price !== null
-              ? ` Naive case-weight math would have falsely flagged $${c.naive_case_unit_price.toFixed(2)}/lb — cleanly suppressed by catch-weight verification.`
-              : ""
-          }
-        </div>
-      </div>
-    `
+names.forEach((name, i) => $("category").add(new Option(name, i)));
+let docs,
+  report,
+  demo,
+  view,
+  visible,
+  descending = true;
+function audit(input, isSample) {
+  const result = runDiffEngine(input);
+  report = result;
+  docs = input;
+  demo = isSample;
+  const dates = docs.map((d) => d.invoice_date).sort();
+  const date = (d) =>
+    new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  $("source").innerHTML =
+    `<span>${demo ? "Sample data" : "Local audit"}</span> ${icon("calendar")} ${date(dates[0])} – ${date(dates.at(-1))}`;
+  const [major, minor] = money(report.net_recoverable_cents).split(".");
+  $("amount").innerHTML = major + "<span>." + minor + "</span>";
+  $("amount").style.fontSize = major.length > 8 ? "clamp(25px, 6vw, 38px)" : "";
+  $("offset").textContent =
+    money(report.credited_offset_cents) + " in matched credits";
+  $("stats").innerHTML = [
+    [report.invoices_analyzed, "Invoices"],
+    [new Set(docs.map((d) => d.vendor_name)).size, "Vendors"],
+    [report.anomalies.length, "Findings"],
+  ]
+    .map(([n, s]) => `<div><strong>${n}</strong>${s}</div>`)
+    .join("");
+  const totals = names.map((name, i) =>
+    report.anomalies
+      .filter((a) => group(a) === i)
+      .reduce((s, a) => s + a.overcharge_cents, 0n),
+  );
+  const pct = (n) =>
+    report.gross_overcharge_cents
+      ? (Number(n) * 100) / Number(report.gross_overcharge_cents)
+      : 0;
+  $("track").innerHTML = totals
+    .map((n, i) =>
+      n > 0n ? `<span class="c${i}" style="width:${pct(n)}%"></span>` : "",
     )
     .join("");
+  $("legend").innerHTML = totals
+    .map(
+      (n, i) =>
+        `<button class="c${i}" data-group="${i}"><b></b>${names[i]}<small>${pct(n).toFixed(1)}%</small><strong>${money(n)}</strong></button>`,
+    )
+    .join("");
+  switchView("overview");
 }
-
-function renderLedgerGroups(buckets) {
-  ledgerGroups.innerHTML = "";
-  const categories =
-    activeCategory === "ALL"
-      ? ["UNIT_PRICE_CREEP", "SHRINKFLATION", "STEALTH_FEES", "MATH_AND_DUPES"]
-      : [activeCategory];
-
-  for (const catKey of categories) {
-    const items = buckets[catKey];
-    if (!items || items.length === 0) continue;
-
-    const meta = CATEGORY_META[catKey];
-    const subtotalCents = items.reduce((sum, a) => sum + a.overcharge_cents, 0n);
-
-    const panel = document.createElement("div");
-    panel.className = "panel";
-    panel.innerHTML = `
-      <div class="panel-header">
-        <div>
-          <h3>${escapeHtml(meta.title)}</h3>
-          <span class="panel-note">${escapeHtml(meta.subtitle)}</span>
-        </div>
-        <span class="panel-subtotal">+${escapeHtml(formatCents(subtotalCents))}</span>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Flag</th>
-              <th>Vendor &amp; Invoice</th>
-              <th>Line Item &amp; Base-Unit Math</th>
-              <th>Citation</th>
-              <th class="num">Overcharge</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${items
-              .map((a) => {
-                const loc =
-                  a.line_number !== null
-                    ? `Page ${a.page_number}, Line ${a.line_number}`
-                    : `Page ${a.page_number} (Doc)`;
-                const baseline = a.baseline_invoice_number
-                  ? `vs #${a.baseline_invoice_number}`
-                  : "Checksum Gate";
-                const disputeKey = `${a.vendor_name}::${a.invoice_number}`;
-                return `
-                  <tr>
-                    <td><span class="tag tag-${a.anomaly_type}">${escapeHtml(a.anomaly_type)}</span></td>
-                    <td>
-                      <strong>${escapeHtml(a.vendor_name)}</strong>
-                      <span class="sub-line">#${escapeHtml(a.invoice_number)} · ${escapeHtml(a.invoice_date)}</span>
-                    </td>
-                    <td>
-                      <strong>${escapeHtml(a.description)}</strong>
-                      <span class="sub-line">${escapeHtml(a.explanation)}</span>
-                    </td>
-                    <td>
-                      <span>${escapeHtml(loc)}</span>
-                      <span class="sub-line">${escapeHtml(baseline)}</span>
-                    </td>
-                    <td class="num"><span class="overcharge-val">+${escapeHtml(formatCents(a.overcharge_cents))}</span></td>
-                    <td>
-                      <button class="btn btn-secondary btn-sm draft-credit-btn" type="button" data-key="${escapeHtml(disputeKey)}">
-                        Draft Vendor Credit Email
-                      </button>
-                    </td>
-                  </tr>
-                `;
-              })
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-    ledgerGroups.appendChild(panel);
+function switchView(key) {
+  view = key;
+  document
+    .querySelectorAll("nav button")
+    .forEach((b) => b.setAttribute("aria-pressed", b.id === key));
+  $("query").value = "";
+  $("category").value = "";
+  $("category").parentElement.hidden = view !== "overview";
+  $("query").placeholder =
+    "Search " +
+    { overview: "findings", invoices: "invoices", controls: "controls" }[key];
+  render();
+}
+const value = (a) =>
+  a.overcharge_cents ?? BigInt(Math.round(a.total_stated * 100));
+function render() {
+  const finding = view === "overview",
+    invoice = view === "invoices";
+  const list = finding
+    ? report.anomalies
+    : invoice
+      ? docs
+      : report.suppressed_controls;
+  const q = $("query").value.toLowerCase().trim(),
+    category = $("category").value;
+  visible = list
+    .filter(
+      (a) =>
+        (!category || group(a) === Number(category)) &&
+        [
+          a.vendor_name,
+          a.invoice_number,
+          a.description,
+          a.invoice_date,
+          a.reason,
+          finding ? label(a) : "",
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q),
+    )
+    .sort((a, b) => Number(value(a) - value(b)) * (descending ? -1 : 1));
+  $("title").innerHTML =
+    {
+      overview: "Audit findings",
+      invoices: "Source invoices",
+      controls: "Verified controls",
+    }[view] +
+    " <span>" +
+    visible.length +
+    "</span>";
+  $("export").disabled = !visible.length;
+  $("rows").innerHTML = visible.length
+    ? `<div class="line cols"><span>Vendor</span><span>Invoice</span><span>${invoice ? "Sector" : finding ? "Category" : "Check"}</span><span>${invoice ? "Invoice date" : "Line item"}</span><button id="sort">${invoice ? "Total" : "Amount"} ${descending ? "↓" : "↑"}</button></div>` +
+      visible
+        .map((a, i) => {
+          const initials = a.vendor_name
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((s) => s[0])
+            .join("")
+            .toUpperCase();
+          const c = invoice ? 0 : finding ? group(a) : 3;
+          return `<button class="line item" data-index="${i}"><span class="vendor"><b class="c${docs.findIndex((d) => d.vendor_name === a.vendor_name) % 5}">${escape(initials)}</b><strong>${escape(a.vendor_name)}</strong></span>
+ <span class="id">${escape(a.invoice_number)}</span><span class="tag c${c}">${escape(invoice ? a.vertical : finding ? label(a) : "Catch weight")}</span>
+ <span class="desc">${escape(invoice ? a.invoice_date : a.description)}</span><strong class="num">${money(value(a))}</strong>${icon("arrow")}</button>`;
+        })
+        .join("")
+    : '<p class="empty">' +
+      (list.length
+        ? "No matches. Try another search or filter."
+        : finding
+          ? "No findings for these invoices. Check the source rows and history."
+          : "No verified catch-weight controls in this audit.") +
+      "</p>";
+  if ($("sort"))
+    $("sort").onclick = () => {
+      descending = !descending;
+      render();
+    };
+}
+document
+  .querySelectorAll("nav button")
+  .forEach((b) => (b.onclick = () => switchView(b.id)));
+$("legend").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (b) {
+    switchView("overview");
+    $("category").value = b.dataset.group;
+    render();
+    $("title").scrollIntoView({ block: "nearest" });
   }
-
-  ledgerGroups.querySelectorAll(".draft-credit-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.key ?? "";
-      const payload = currentDisputes.get(key);
-      if (payload) openDisputeDrawer(payload);
-    });
-  });
-}
-
-function openDisputeDrawer(payload) {
-  activeDispute = payload;
-  drawerTitle.textContent = `${payload.vendor_name} · Invoice #${payload.invoice_number}`;
-  drawerSummary.innerHTML = `
-    <div class="drawer-stat"><span>To (Vendor AR)</span><strong>${escapeHtml(payload.vendor_ar_email)}</strong></div>
-    <div class="drawer-stat"><span>Credit Requested</span><strong class="text-danger">${escapeHtml(formatCents(payload.disputed_amount_cents))}</strong></div>
-    <div class="drawer-stat"><span>Undisputed Balance Released</span><strong class="text-accent">${escapeHtml(formatCents(payload.undisputed_release_cents))}</strong></div>
-  `;
-  drawerEmailBody.textContent = payload.text_body;
-  drawerMailtoLink.href = payload.mailto_url;
-  drawerActionStatus.textContent = "";
-  disputeBackdrop.classList.remove("hidden");
-  disputeDrawer.classList.remove("hidden");
-}
-
-function closeDisputeDrawer() {
-  disputeBackdrop.classList.add("hidden");
-  disputeDrawer.classList.add("hidden");
-}
-
-async function handleDroppedFiles(fileList) {
-  const allFiles = Array.from(fileList);
-  if (allFiles.length === 0) return;
-
-  const pdfFiles = allFiles.filter((f) => f.name.toLowerCase().endsWith(".pdf"));
-  let filesToProcess = allFiles;
-
-  if (pdfFiles.length > FREE_TIER_MAX_PDFS) {
-    freeTierNotice.innerHTML = `
-      Free local tier processes up to <strong>3 PDFs per manual drop</strong>. Showing the first 3 PDFs locally —
-      <a href="#pricing-section">upgrade to Pro ($79/mo) or Bookkeeper Multi-Client ($249/mo)</a> for unlimited bulk drops and <code>audit-[org]@bill-diff.io</code> auto-forwarding.
-    `;
-    freeTierNotice.classList.remove("hidden");
-    let keptPdfs = 0;
-    filesToProcess = allFiles.filter((f) => {
-      if (!f.name.toLowerCase().endsWith(".pdf")) return true;
-      keptPdfs += 1;
-      return keptPdfs <= FREE_TIER_MAX_PDFS;
-    });
-  } else {
-    freeTierNotice.classList.add("hidden");
-  }
-
-  const t0 = performance.now();
-  setStatus(
-    `Extracting ${filesToProcess.length} file(s) locally in pdfjs-dist Web Worker (zero network upload)...`
+};
+$("query").oninput = render;
+$("category").onchange = render;
+$("export").onclick = () => {
+  const data = visible.map((a) => ({
+    Vendor: a.vendor_name,
+    Invoice: a.invoice_number,
+    Date: a.invoice_date ?? "",
+    Category: view === "overview" ? label(a) : (a.vertical ?? "Control"),
+    Description: a.description ?? "",
+    USD: (Number(value(a)) / 100).toFixed(2),
+    Evidence: a.explanation ?? a.reason ?? "",
+    Baseline: a.baseline_invoice_number ?? "",
+  }));
+  const url = URL.createObjectURL(
+    new Blob([Papa.unparse(data, { escapeFormulae: true })], {
+      type: "text/csv;charset=utf-8",
+    }),
   );
-
-  const docs = [];
-  for (const file of filesToProcess) {
-    const lower = file.name.toLowerCase();
-    if (lower.endsWith(".json")) {
-      const parsed = JSON.parse(await file.text());
-      if (Array.isArray(parsed)) docs.push(...parsed);
-      else docs.push(parsed);
-    } else if (lower.endsWith(".csv")) {
-      docs.push(...parseCsvInvoices(await file.text(), file.name));
-    } else if (lower.endsWith(".pdf")) {
-      const extracted = await extractPdfTextInBrowser(file);
-      const parsed = await registry.parseWithFallback(
-        extracted.fullText,
-        file.name
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "bill-diff-" + (demo ? "sample-" : "") + view + ".csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+const modal = $("modal");
+function show(title, body) {
+  $("dialog-title").textContent = title;
+  $("content").innerHTML = body + '<p id="status" role="status"></p>';
+  modal.showModal();
+  modal.scrollTop = 0;
+}
+$("close").onclick = () => modal.close();
+$("info").onclick = () =>
+  show(
+    "Potential recovery",
+    `<p>Gross findings of ${money(report.gross_overcharge_cents)} less ${money(report.credited_offset_cents)} in matched credits. Review each amount against your original documents before requesting credit.</p><p>Category percentages use the gross total. Select a category to filter the ledger.</p>`,
+  );
+$("help").onclick = () =>
+  show(
+    "Audit guide",
+    "<h3>Compare invoices</h3><p>Choose New audit and include past invoices alongside current ones. Use structured JSON, CSV or up to three text PDFs. Scanned images need OCR first.</p><h3>Check the evidence</h3><p>Open an invoice to verify its rows. Open a finding to see the calculation and copy a credit request. Controls explain weight changes excluded from the total.</p><h3>Keep a record</h3><p>Export CSV saves the current filtered list. Imports stay in memory until you replace them or reload. Email and plan previews are separate actions.</p>",
+  );
+$("new").onclick = () => {
+  show(
+    "New audit",
+    `<p>Include previous invoices for comparison. Running an audit replaces the current results.</p><label id="drop">${icon("upload")}<strong>Drop files or browse</strong>PDF (up to 3), CSV or JSON · USD<input type="file" id="files" multiple accept=".pdf,.csv,.json"></label><p id="selection">Text PDFs only. Check extracted lines against the original.</p><div class="actions"><button class="outline" id="sample">Load sample</button><button class="primary" id="run" disabled>Run audit</button></div>`,
+  );
+  let files = [];
+  const select = (list) => {
+    files = Array.from(list);
+    $("selection").textContent = files.map((f) => f.name).join(", ");
+    $("run").disabled = !files.length;
+  };
+  $("files").onchange = (e) => select(e.target.files);
+  $("drop").ondragover = (e) => e.preventDefault();
+  $("drop").ondrop = (e) => {
+    e.preventDefault();
+    select(e.dataTransfer.files);
+  };
+  $("sample").onclick = () => {
+    audit(sample, true);
+    modal.close();
+  };
+  const run = $("run"),
+    status = $("status");
+  run.onclick = async () => {
+    run.disabled = true;
+    status.textContent = "Reading files locally…";
+    try {
+      const input = await readFiles(files);
+      if (run.isConnected && modal.open) {
+        audit(input, false);
+        modal.close();
+      }
+    } catch (error) {
+      status.textContent = "Import failed. " + error.message;
+      run.disabled = false;
+    }
+  };
+};
+const api =
+  import.meta.env.VITE_API_BASE ||
+  (["127.0.0.1", "localhost"].includes(location.hostname)
+    ? "http://127.0.0.1:8000"
+    : location.origin);
+async function post(path, payload) {
+  const res = await fetch(api + "/api/v1/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw Error("Request failed");
+  return res.json();
+}
+$("plans").onclick = () => {
+  show(
+    "Plan preview",
+    `<p>Local audits are free. Explore proposed monitoring plans. This preview records a selection in the API database. No charge or active mailbox.</p>
+ <form><select aria-label="Plan" name="plan_tier"><option value="pro_79">Pro · $79/month</option><option value="bookkeeper_249">Bookkeeper · $249/month</option></select><input name="org_slug" placeholder="Organisation slug" aria-label="Organisation slug" required pattern="[a-z0-9][a-z0-9\\-]{1,48}"><input type="email" name="customer_email" placeholder="Work email" aria-label="Work email" required><button class="primary">Preview with API</button></form>`,
+  );
+  const status = $("status");
+  modal.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const data = await post(
+        "stripe/checkout-session",
+        Object.fromEntries(new FormData(e.target)),
       );
-      docs.push(parsed.document);
+      status.textContent = "Preview only · " + data.forwarding_address;
+    } catch {
+      status.textContent =
+        "Preview unavailable. Check your inputs and local API.";
     }
-  }
-
-  const report = runDiffEngine(docs);
-  const elapsed = performance.now() - t0;
-  setStatus(
-    `100% Local Audit Complete (${elapsed.toFixed(1)} ms) — ${docs.length} document(s) scanned, ${formatCents(report.net_recoverable_cents)} recoverable.`
-  );
-  renderReport(report, elapsed);
-}
-
-// Event listeners
-loadSampleBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  freeTierNotice.classList.add("hidden");
-  const t0 = performance.now();
-  const report = runDiffEngine(sampleInvoices);
-  const elapsed = performance.now() - t0;
-  setStatus(
-    `Loaded 90-Day Multi-Vertical Sample (${sampleInvoices.length} invoices across 6 vendors) in ${elapsed.toFixed(1)} ms — 100% local browser execution.`
-  );
-  renderReport(report, elapsed);
-  resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
-});
-
-browseBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  fileInput.click();
-});
-
-dropzone.addEventListener("click", () => fileInput.click());
-dropzone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dropzone.classList.add("dragover");
-});
-dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-dropzone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropzone.classList.remove("dragover");
-  if (e.dataTransfer?.files) void handleDroppedFiles(e.dataTransfer.files);
-});
-fileInput.addEventListener("change", () => {
-  if (fileInput.files) void handleDroppedFiles(fileInput.files);
-});
-
-categoryFilters.querySelectorAll(".pill").forEach((pill) => {
-  pill.addEventListener("click", () => {
-    categoryFilters.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
-    pill.classList.add("active");
-    activeCategory = pill.dataset.cat ?? "ALL";
-    if (latestReport) {
-      const buckets = {
-        UNIT_PRICE_CREEP: [],
-        SHRINKFLATION: [],
-        STEALTH_FEES: [],
-        MATH_AND_DUPES: []
-      };
-      for (const a of latestReport.anomalies) buckets[classifyAnomaly(a)].push(a);
-      renderLedgerGroups(buckets);
-    }
-  });
-});
-
-document.getElementById("close-drawer-btn").addEventListener("click", closeDisputeDrawer);
-disputeBackdrop.addEventListener("click", closeDisputeDrawer);
-
-drawerCopyBtn.addEventListener("click", async () => {
-  if (!activeDispute) return;
-  try {
-    await navigator.clipboard.writeText(
-      `Subject: ${activeDispute.subject}\n\n${activeDispute.text_body}`
+  };
+};
+$("rows").onclick = (e) => {
+  const row = e.target.closest("[data-index]");
+  if (!row) return;
+  const a = visible[row.dataset.index];
+  const heading = a.vendor_name + " · " + a.invoice_number;
+  if (view === "invoices") {
+    show(
+      heading,
+      `<p>${escape(a.invoice_date)} · ${escape(a.document_type)} · ${money(value(a))}</p>` +
+        a.lines
+          .map(
+            (l) =>
+              `<p>${escape(l.description)}<br>${escape(l.quantity)} × $${escape(l.billed_unit_price)} · $${escape(l.billed_extended)}</p>`,
+          )
+          .join(""),
     );
-    drawerActionStatus.textContent = "Copied subject & dispute email to clipboard.";
-  } catch {
-    drawerActionStatus.textContent = "Clipboard blocked — select text above or use mailto:.";
+    return;
   }
-});
-
-drawerSmtpBtn.addEventListener("click", async () => {
-  if (!activeDispute) return;
-  drawerActionStatus.textContent = "Dispatching AR credit-memo email via SMTP...";
-  try {
-    const res = await fetch(`${API_BASE}/api/v1/disputes/send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        to: activeDispute.vendor_ar_email,
-        invoice_number: activeDispute.invoice_number,
-        subject: activeDispute.subject,
-        text_body: activeDispute.text_body,
-        html_body: activeDispute.html_body,
-        disputed_amount_cents: Number(activeDispute.disputed_amount_cents),
-        undisputed_release_cents: Number(activeDispute.undisputed_release_cents)
-      })
-    });
-    const data = await res.json();
-    drawerActionStatus.textContent = `Sent (${data.delivery_mode}) · Dispatch ID ${data.dispatch_id}`;
-  } catch {
-    drawerActionStatus.textContent =
-      "SMTP backend offline — click 'Open in Mail Client (mailto:)' or 'Copy Email Text' to send immediately.";
+  const evidence = `<h3>${escape(a.description)}</h3><p>${escape(a.explanation ?? a.reason)}</p><p>Page ${escape(a.page_number)} · ${a.line_number == null ? "Document" : "Line " + escape(a.line_number)} · ${money(value(a))}</p>`;
+  if (view === "controls") {
+    show(heading, evidence);
+    return;
   }
-});
-
-document.getElementById("pricing-free-btn").addEventListener("click", () => {
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
-
-document.querySelectorAll(".checkout-trigger").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const plan = btn.dataset.plan ?? "pro_79";
-    const price = btn.dataset.price ?? "79";
-    const title = btn.dataset.title ?? "Pro Continuous Monitor ($79/mo)";
-    checkoutPlanInput.value = plan;
-    checkoutModalTitle.textContent = title;
-    checkoutSubmitBtn.textContent = `Continue to Stripe Checkout ($${price}/mo)`;
-    checkoutResult.classList.add("hidden");
-    checkoutModal.classList.remove("hidden");
+  const related = report.anomalies.filter(
+    (x) =>
+      x.invoice_number === a.invoice_number && x.vendor_name === a.vendor_name,
+  );
+  const [draft] = emitDisputeEmails(related, {
+    buyerOrgName: "[Organisation]",
+    apContactName: "[Name]",
+    apReplyToEmail: "[Reply address]",
   });
-});
-
-document.getElementById("close-checkout-modal").addEventListener("click", () => {
-  checkoutModal.classList.add("hidden");
-});
-
-checkoutForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const orgSlug = document.getElementById("org-slug-input").value.trim().toLowerCase();
-  const customerEmail = document.getElementById("customer-email-input").value.trim();
-  const planTier = checkoutPlanInput.value;
-
-  try {
-    const res = await fetch(`${API_BASE}/api/v1/stripe/checkout-session`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        org_slug: orgSlug,
-        customer_email: customerEmail,
-        plan_tier: planTier
-      })
-    });
-    const data = await res.json();
-    checkoutResult.innerHTML = `
-      <strong>Inbox Reserved:</strong> <code>${escapeHtml(data.forwarding_address)}</code><br/>
-      <strong>Plan:</strong> ${escapeHtml(data.plan)} ($${escapeHtml(String(data.price_monthly_usd))}/mo)<br/>
-      Stripe Checkout Session: <a href="${escapeHtml(data.checkout_url)}" target="_blank" rel="noopener">${escapeHtml(data.session_id)}</a>
-    `;
-  } catch {
-    const priceLabel = planTier === "bookkeeper_249" ? "$249/mo Bookkeeper Multi-Client" : "$79/mo Pro Continuous Monitor";
-    checkoutResult.innerHTML = `
-      <strong>Local Preview:</strong> Forwarding inbox <code>audit-${escapeHtml(orgSlug)}@bill-diff.io</code> reserved for ${escapeHtml(priceLabel)}. Run the FastAPI backend to open live Stripe Checkout.
-    `;
-  }
-  checkoutResult.classList.remove("hidden");
-});
-
-function escapeHtml(text) {
-  return String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+  show(
+    heading,
+    evidence +
+      `<details><summary>Credit draft · ${money(draft.disputed_amount_cents)}</summary><p>Includes all findings on this invoice before credits. Verify amounts, contact details and payment wording.</p><textarea aria-label="Draft" rows="10" id="body"></textarea>
+ <div class="actions"><button class="outline" id="copy">Copy draft</button>${demo ? "" : '<button class="primary" id="mail">Open email</button>'}</div>
+ ${demo ? "<p>Sending is disabled for sample data.</p>" : '<form><input required type="email" name="to" placeholder="Verified vendor email" aria-label="Verified vendor email"><input required type="email" name="reply_to" placeholder="Your reply email" aria-label="Your reply email"><button class="outline">Send via SMTP</button></form>'}</details>`,
+  );
+  const status = $("status"),
+    body = $("body");
+  body.value = draft.text_body;
+  $("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(body.value);
+      status.textContent = "Draft copied.";
+    } catch {
+      body.select();
+      status.textContent = "Copy the selected text manually.";
+    }
+  };
+  if (demo) return;
+  const subject = "Invoice review · " + a.invoice_number.replace(/[\r\n]/g, "");
+  $("mail").onclick = () =>
+    (location.href =
+      "mailto:?subject=" +
+      encodeURIComponent(subject) +
+      "&body=" +
+      encodeURIComponent(body.value));
+  modal.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.target,
+      fields = Object.fromEntries(new FormData(form));
+    if (/\[(Organisation|Reply address|Name)\]/.test(body.value)) {
+      status.textContent =
+        "Replace the bracketed contact details in the draft first.";
+      return;
+    }
+    if (
+      !confirm(
+        "Send this draft to " +
+          fields.to +
+          " using the configured API? Live SMTP may deliver immediately.",
+      )
+    )
+      return;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      const data = await post("disputes/send", {
+        ...fields,
+        subject,
+        text_body: body.value,
+        html_body: "<pre>" + escape(body.value) + "</pre>",
+        invoice_number: a.invoice_number,
+        disputed_amount_cents: Number(draft.disputed_amount_cents),
+        undisputed_release_cents: Number(draft.undisputed_release_cents),
+      });
+      status.textContent =
+        data.delivery_mode === "smtp_live"
+          ? "Accepted by SMTP."
+          : "Dry run only. No email sent.";
+    } catch {
+      status.textContent =
+        "Delivery unconfirmed. Check the API before retrying.";
+      button.disabled = false;
+    }
+  };
+};
+audit(sample, true);
