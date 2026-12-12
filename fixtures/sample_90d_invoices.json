@@ -1,0 +1,543 @@
+[
+  {
+    "invoice_id": "sysco-90101",
+    "invoice_number": "SYS-90101",
+    "vendor_name": "Sysco Foodservice",
+    "vendor_ar_email": "ar@sysco.com",
+    "vertical": "staples",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-09-20",
+    "service_date": "2026-09-20",
+    "total_stated": 742.80,
+    "source_filename": "sysco_2026_09_20.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "SYS-CHX-40",
+        "description": "Chicken Breast Boneless Skinless 4/10 LB",
+        "quantity": 5,
+        "uom": "CS",
+        "pack_size": "4/10 LB",
+        "billed_unit_price": 96.00,
+        "billed_extended": 480.00,
+        "price_basis": "CASE"
+      },
+      {
+        "line_number": 2,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "SYS-BRK-30",
+        "description": "Beef Brisket Choice Whole 2/15 LB",
+        "quantity": 2,
+        "uom": "CS",
+        "pack_size": "2/15 LB",
+        "actual_weight": 58.40,
+        "actual_weight_uom": "LB",
+        "billed_unit_price": 4.50,
+        "billed_extended": 262.80
+      }
+    ]
+  },
+  {
+    "invoice_id": "sysco-90245",
+    "invoice_number": "SYS-90245",
+    "vendor_name": "Sysco Foodservice",
+    "vendor_ar_email": "ar@sysco.com",
+    "vertical": "staples",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-10-18",
+    "service_date": "2026-10-18",
+    "total_stated": 750.90,
+    "source_filename": "sysco_2026_10_18.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "SYS-CHX-40",
+        "description": "Chicken Breast Boneless Skinless 4/10 LB",
+        "quantity": 5,
+        "uom": "CS",
+        "pack_size": "4/10 LB",
+        "billed_unit_price": 96.00,
+        "billed_extended": 480.00,
+        "price_basis": "CASE"
+      },
+      {
+        "line_number": 2,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "SYS-BRK-30",
+        "description": "Beef Brisket Choice Whole 2/15 LB",
+        "quantity": 2,
+        "uom": "CS",
+        "pack_size": "2/15 LB",
+        "actual_weight": 60.20,
+        "actual_weight_uom": "LB",
+        "billed_unit_price": 4.50,
+        "billed_extended": 270.90
+      }
+    ]
+  },
+  {
+    "invoice_id": "sysco-90412",
+    "invoice_number": "SYS-90412",
+    "vendor_name": "Sysco Foodservice",
+    "vendor_ar_email": "ar@sysco.com",
+    "vertical": "staples",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-18",
+    "service_date": "2026-11-18",
+    "total_stated": 827.56,
+    "source_filename": "sysco_2026_11_18.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "SYS-CHX-40",
+        "description": "Chicken Breast Boneless Skinless 4/10 LB",
+        "quantity": 5,
+        "uom": "CS",
+        "pack_size": "4/10 LB",
+        "billed_unit_price": 108.00,
+        "billed_extended": 540.00,
+        "price_basis": "CASE"
+      },
+      {
+        "line_number": 2,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "SYS-BRK-30",
+        "description": "Beef Brisket Choice Whole 2/15 LB",
+        "quantity": 2,
+        "uom": "CS",
+        "pack_size": "2/15 LB",
+        "actual_weight": 63.20,
+        "actual_weight_uom": "LB",
+        "billed_unit_price": 4.55,
+        "billed_extended": 287.56
+      }
+    ]
+  },
+  {
+    "invoice_id": "usf-44010",
+    "invoice_number": "USF-44010",
+    "vendor_name": "US Foods Inc.",
+    "vendor_ar_email": "billing@usfoods.com",
+    "vertical": "staples",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-09-22",
+    "service_date": "2026-09-22",
+    "total_stated": 384.00,
+    "source_filename": "usfoods_2026_09_22.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "USF-MOZ-65",
+        "description": "Mozzarella Whole Milk Shredded 6/5 LB",
+        "quantity": 4,
+        "uom": "CS",
+        "pack_size": "6/5 LB",
+        "billed_unit_price": 96.00,
+        "billed_extended": 384.00,
+        "price_basis": "CASE"
+      }
+    ]
+  },
+  {
+    "invoice_id": "usf-44180",
+    "invoice_number": "USF-44180",
+    "vendor_name": "US Foods Inc.",
+    "vendor_ar_email": "billing@usfoods.com",
+    "vertical": "staples",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-10-22",
+    "service_date": "2026-10-22",
+    "total_stated": 384.00,
+    "source_filename": "usfoods_2026_10_22.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "USF-MOZ-65",
+        "description": "Mozzarella Whole Milk Shredded 6/5 LB",
+        "quantity": 4,
+        "uom": "CS",
+        "pack_size": "6/5 LB",
+        "billed_unit_price": 96.00,
+        "billed_extended": 384.00,
+        "price_basis": "CASE"
+      }
+    ]
+  },
+  {
+    "invoice_id": "usf-44392",
+    "invoice_number": "USF-44392",
+    "vendor_name": "US Foods Inc.",
+    "vendor_ar_email": "billing@usfoods.com",
+    "vertical": "staples",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-22",
+    "service_date": "2026-11-22",
+    "total_stated": 384.00,
+    "source_filename": "usfoods_2026_11_22.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "USF-MOZ-45",
+        "description": "Mozzarella Whole Milk Shredded 4/5 LB",
+        "quantity": 4,
+        "uom": "CS",
+        "pack_size": "4/5 LB",
+        "billed_unit_price": 96.00,
+        "billed_extended": 384.00,
+        "price_basis": "CASE"
+      }
+    ]
+  },
+  {
+    "invoice_id": "ltl-77101",
+    "invoice_number": "LTL-77101",
+    "vendor_name": "Regional LTL Freight LLC",
+    "vendor_ar_email": "ar@regionalltl.com",
+    "vertical": "freight",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-09-25",
+    "service_date": "2026-09-24",
+    "total_stated": 1220.00,
+    "eia_diesel_price": 3.80,
+    "source_filename": "regional_ltl_2026_09_25.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "LTL-LH-2P",
+        "description": "Linehaul Pallet Freight Class 70",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 1000.00,
+        "billed_extended": 1000.00
+      },
+      {
+        "line_number": 2,
+        "page_number": 1,
+        "line_type": "FUEL_SURCHARGE",
+        "vendor_sku": "LTL-FSC",
+        "description": "Fuel Surcharge",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 220.00,
+        "billed_extended": 220.00,
+        "base_freight_amount": 1000.00
+      }
+    ]
+  },
+  {
+    "invoice_id": "ltl-77215",
+    "invoice_number": "LTL-77215",
+    "vendor_name": "Regional LTL Freight LLC",
+    "vendor_ar_email": "ar@regionalltl.com",
+    "vertical": "freight",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-10-25",
+    "service_date": "2026-10-24",
+    "total_stated": 1220.00,
+    "eia_diesel_price": 3.80,
+    "source_filename": "regional_ltl_2026_10_25.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "LTL-LH-2P",
+        "description": "Linehaul Pallet Freight Class 70",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 1000.00,
+        "billed_extended": 1000.00
+      },
+      {
+        "line_number": 2,
+        "page_number": 1,
+        "line_type": "FUEL_SURCHARGE",
+        "vendor_sku": "LTL-FSC",
+        "description": "Fuel Surcharge",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 220.00,
+        "billed_extended": 220.00,
+        "base_freight_amount": 1000.00
+      }
+    ]
+  },
+  {
+    "invoice_id": "ltl-77388",
+    "invoice_number": "LTL-77388",
+    "vendor_name": "Regional LTL Freight LLC",
+    "vendor_ar_email": "ar@regionalltl.com",
+    "vertical": "freight",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-25",
+    "service_date": "2026-11-24",
+    "total_stated": 1393.80,
+    "eia_diesel_price": 3.80,
+    "source_filename": "regional_ltl_2026_11_25.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "LTL-LH-2P",
+        "description": "Linehaul Pallet Freight Class 70",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 1000.00,
+        "billed_extended": 1000.00
+      },
+      {
+        "line_number": 2,
+        "page_number": 1,
+        "line_type": "FUEL_SURCHARGE",
+        "vendor_sku": "LTL-FSC",
+        "description": "Fuel Surcharge",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 258.80,
+        "billed_extended": 258.80,
+        "base_freight_amount": 1000.00
+      },
+      {
+        "line_number": 3,
+        "page_number": 1,
+        "line_type": "FEE",
+        "vendor_sku": "LTL-LFT",
+        "description": "Liftgate Delivery Fee",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 135.00,
+        "billed_extended": 135.00
+      }
+    ]
+  },
+  {
+    "invoice_id": "crm-2026-01",
+    "invoice_number": "CRM-2026-01",
+    "vendor_name": "CloudCRM Inc.",
+    "vendor_ar_email": "billing@cloudcrm.io",
+    "vertical": "saas",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-01-15",
+    "service_date": "2026-01-15",
+    "total_stated": 15000.00,
+    "source_filename": "cloudcrm_2026_01.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "CRM-ENT-SEAT",
+        "description": "CloudCRM Enterprise License 1/1 SEAT",
+        "quantity": 150,
+        "uom": "SEAT",
+        "pack_size": "1/1 SEAT",
+        "billed_unit_price": 100.00,
+        "billed_extended": 15000.00,
+        "price_basis": "BASE_UNIT"
+      }
+    ]
+  },
+  {
+    "invoice_id": "crm-2026-11",
+    "invoice_number": "CRM-2026-11",
+    "vendor_name": "CloudCRM Inc.",
+    "vendor_ar_email": "billing@cloudcrm.io",
+    "vertical": "saas",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-15",
+    "service_date": "2026-11-15",
+    "total_stated": 18150.00,
+    "source_filename": "cloudcrm_2026_11.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "CRM-ENT-SEAT",
+        "description": "CloudCRM Enterprise License 1/1 SEAT",
+        "quantity": 150,
+        "uom": "SEAT",
+        "pack_size": "1/1 SEAT",
+        "billed_unit_price": 121.00,
+        "billed_extended": 18150.00,
+        "price_basis": "BASE_UNIT"
+      }
+    ]
+  },
+  {
+    "invoice_id": "meu-2026-02",
+    "invoice_number": "MEU-2026-02",
+    "vendor_name": "Metro Electric Utility",
+    "vendor_ar_email": "commercial-ar@metroelectric.com",
+    "vertical": "utilities",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-02-10",
+    "service_date": "2026-02-10",
+    "total_stated": 1530.00,
+    "source_filename": "metro_electric_2026_02.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 2,
+        "line_type": "PRODUCT",
+        "vendor_sku": "MEU-DEM-KW",
+        "description": "Peak Demand Charge 1/1 KW",
+        "quantity": 85,
+        "uom": "KW",
+        "pack_size": "1/1 KW",
+        "billed_unit_price": 18.00,
+        "billed_extended": 1530.00,
+        "price_basis": "BASE_UNIT"
+      }
+    ]
+  },
+  {
+    "invoice_id": "meu-2026-11",
+    "invoice_number": "MEU-2026-11",
+    "vendor_name": "Metro Electric Utility",
+    "vendor_ar_email": "commercial-ar@metroelectric.com",
+    "vertical": "utilities",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-10",
+    "service_date": "2026-11-10",
+    "total_stated": 1921.00,
+    "source_filename": "metro_electric_2026_11.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 2,
+        "line_type": "PRODUCT",
+        "vendor_sku": "MEU-DEM-KW",
+        "description": "Peak Demand Charge 1/1 KW",
+        "quantity": 85,
+        "uom": "KW",
+        "pack_size": "1/1 KW",
+        "billed_unit_price": 22.60,
+        "billed_extended": 1921.00,
+        "price_basis": "BASE_UNIT"
+      }
+    ]
+  },
+  {
+    "invoice_id": "apex-hvac-310",
+    "invoice_number": "HVAC-310",
+    "vendor_name": "Apex Mechanical Services",
+    "vendor_ar_email": "ar@apexmechanical.com",
+    "vertical": "labor",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-09-18",
+    "service_date": "2026-09-18",
+    "total_stated": 1320.00,
+    "source_filename": "apex_hvac_310.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "APX-TECH-SR",
+        "description": "Senior HVAC Technician Labor 1/1 HR",
+        "quantity": 12,
+        "uom": "HR",
+        "pack_size": "1/1 HR",
+        "billed_unit_price": 110.00,
+        "billed_extended": 1320.00,
+        "price_basis": "BASE_UNIT"
+      }
+    ]
+  },
+  {
+    "invoice_id": "apex-hvac-389",
+    "invoice_number": "HVAC-389",
+    "vendor_name": "Apex Mechanical Services",
+    "vendor_ar_email": "ar@apexmechanical.com",
+    "vertical": "labor",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-10",
+    "service_date": "2026-11-10",
+    "total_stated": 1480.00,
+    "source_filename": "apex_hvac_389.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "APX-RTU-COIL",
+        "description": "Rooftop Unit Condenser Coil Replacement",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 1480.00,
+        "billed_extended": 1480.00
+      }
+    ]
+  },
+  {
+    "invoice_id": "apex-hvac-389-a",
+    "invoice_number": "HVAC-389-A",
+    "vendor_name": "Apex Mechanical Services",
+    "vendor_ar_email": "ar@apexmechanical.com",
+    "vertical": "labor",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-12",
+    "service_date": "2026-11-12",
+    "total_stated": 1480.00,
+    "source_filename": "apex_hvac_389_a.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "APX-RTU-COIL",
+        "description": "Rooftop Unit Condenser Coil Replacement",
+        "quantity": 1,
+        "uom": "EA",
+        "billed_unit_price": 1480.00,
+        "billed_extended": 1480.00
+      }
+    ]
+  },
+  {
+    "invoice_id": "apex-hvac-412",
+    "invoice_number": "HVAC-412",
+    "vendor_name": "Apex Mechanical Services",
+    "vendor_ar_email": "ar@apexmechanical.com",
+    "vertical": "labor",
+    "document_type": "INVOICE",
+    "invoice_date": "2026-11-28",
+    "service_date": "2026-11-28",
+    "total_stated": 1780.00,
+    "source_filename": "apex_hvac_412.pdf",
+    "lines": [
+      {
+        "line_number": 1,
+        "page_number": 1,
+        "line_type": "PRODUCT",
+        "vendor_sku": "APX-TECH-SR",
+        "description": "Senior HVAC Technician Labor 1/1 HR",
+        "quantity": 12,
+        "uom": "HR",
+        "pack_size": "1/1 HR",
+        "billed_unit_price": 140.00,
+        "billed_extended": 1780.00,
+        "price_basis": "BASE_UNIT"
+      }
+    ]
+  }
+]

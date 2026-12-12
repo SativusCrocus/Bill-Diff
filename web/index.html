@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>bill-diff — Universal Vendor Invoice Line-Item Diff &amp; Stealth Price-Creep Catcher</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">Δ</span>
+        <div class="brand-text">
+          <strong>bill-diff</strong>
+          <span class="brand-sub">Universal Vendor Invoice Line-Item Diff</span>
+        </div>
+      </div>
+
+      <div class="trust-badge" id="live-trust-badge" title="Verified client-side execution">
+        <span class="pulse-dot"></span>
+        <span>100% Local Browser Math — Your Invoices Never Leave Your Device</span>
+      </div>
+
+      <div class="topbar-actions">
+        <a href="#pricing-section" class="btn btn-primary btn-sm">Pro $79/mo · CAS $249/mo</a>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Interactive Hero Wedge -->
+      <section class="hero">
+        <div class="hero-eyebrow">Zero-Signup · Zero-ERP · Browser WASM (`pdfjs-dist` Web Worker)</div>
+        <h1>Drop 3 Months of Vendor PDFs — Find Hidden Overcharges in 10 Seconds</h1>
+        <p class="subtitle">
+          Deterministic fixed-point BigInt math catches silent unit-price creep, <code>6/5 LB → 4/5 LB</code>
+          pack-size shrinkflation, unapproved freight accessorials, horizontal math errors, and near-duplicate
+          bills — while suppressing catch-weight false positives.
+        </p>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop vendor invoice PDFs or CSV files">
+          <input id="file-input" type="file" accept=".pdf,.csv,.json" multiple hidden />
+          <div class="dropzone-icon">📄</div>
+          <div class="dropzone-title">Drag &amp; drop vendor PDFs or CSV exports here</div>
+          <div class="dropzone-hint">
+            Free tier: unlimited local 3-PDF manual drops · Runs in your browser Web Worker · Zero upload required
+          </div>
+          <div class="hero-cta-row">
+            <button id="browse-files-btn" type="button" class="btn btn-secondary">
+              Select PDF / CSV Files
+            </button>
+            <button id="load-sample-btn" type="button" class="btn btn-accent">
+              Run 90-Day Multi-Vertical Demo ($5,842.80 Found)
+            </button>
+          </div>
+        </div>
+
+        <div id="free-tier-notice" class="notice-banner hidden"></div>
+        <div id="status-bar" class="status-bar hidden"></div>
+      </section>
+
+      <!-- Financial Recovery Ledger -->
+      <section id="results-section" class="results hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-highlight">
+            <div class="kpi-label">Net Recoverable Overcharges</div>
+            <div id="kpi-recoverable" class="kpi-value">$0.00</div>
+            <div id="kpi-recoverable-sub" class="kpi-sub">0 invoices audited locally</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Unit-Price Creep</div>
+            <div id="kpi-creep" class="kpi-value">$0.00</div>
+            <div id="kpi-creep-count" class="kpi-sub">0 lines flagged</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pack-Size Shrinkflation</div>
+            <div id="kpi-shrink" class="kpi-value">$0.00</div>
+            <div id="kpi-shrink-count" class="kpi-sub">0 lines flagged</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Stealth Fees + Math/Dupes</div>
+            <div id="kpi-fees-math" class="kpi-value">$0.00</div>
+            <div id="kpi-latency" class="kpi-sub">0.0 ms local WASM math</div>
+          </div>
+        </div>
+
+        <!-- Suppressed False-Positive Badge -->
+        <div id="suppressed-banner" class="suppressed-banner hidden"></div>
+
+        <!-- Categorized Recovery Ledger -->
+        <div class="ledger-header-row">
+          <h2>Financial Recovery Ledger</h2>
+          <div class="filter-pills" id="category-filters">
+            <button class="pill active" data-cat="ALL">All Categories</button>
+            <button class="pill" data-cat="UNIT_PRICE_CREEP">Unit-Price Creep</button>
+            <button class="pill" data-cat="SHRINKFLATION">Pack-Size Shrinkflation</button>
+            <button class="pill" data-cat="STEALTH_FEES">Stealth Unapproved Fees</button>
+            <button class="pill" data-cat="MATH_AND_DUPES">Math &amp; Near-Duplicates</button>
+          </div>
+        </div>
+
+        <div id="ledger-groups" class="ledger-groups"></div>
+      </section>
+
+      <!-- Conversion Gate & Pricing Section -->
+      <section id="pricing-section" class="pricing-section">
+        <div class="pricing-head">
+          <h2>Automate Every Vendor Bill Before It Gets Paid</h2>
+          <p>
+            Keep running unlimited local 3-PDF manual scans for free, or unlock automated email-forwarding
+            monitoring (`audit-[org]@bill-diff.io`) and live EIA diesel benchmarking.
+          </p>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="pricing-card">
+            <div class="plan-tier">Free Local Scan</div>
+            <div class="plan-price">$0<span>/mo</span></div>
+            <p class="plan-desc">Zero-signup browser WASM audit for immediate ad-hoc checks.</p>
+            <ul class="plan-features">
+              <li>Unlimited local 3-PDF manual drops</li>
+              <li>100% client-side `pdfjs-dist` Web Worker</li>
+              <li>Catch-weight false-positive suppression</li>
+              <li>Instant `mailto:` AR credit-memo drafts</li>
+            </ul>
+            <button id="pricing-free-btn" class="btn btn-secondary btn-block" type="button">
+              Run Free Local Scan Above
+            </button>
+          </article>
+
+          <article class="pricing-card pricing-featured">
+            <div class="featured-tag">Most Popular · Pays for Itself on 1 Overcharge</div>
+            <div class="plan-tier">Pro Continuous Monitor</div>
+            <div class="plan-price">$79<span>/mo</span></div>
+            <p class="plan-desc">For independent restaurants, LTL shippers, and SMB ops teams.</p>
+            <ul class="plan-features">
+              <li>Dedicated <code>audit-[org]@bill-diff.io</code> forwarding inbox</li>
+              <li>Unlimited vendor PDFs &amp; historical 90d/365d anchors</li>
+              <li>Automated US EIA diesel index (<code>PET.EMD_EPD2D_PTE_NUS_DPG.W</code>) checks</li>
+              <li>One-click SMTP AR credit-memo dispatch + ZDR <code>store=false</code> OCR</li>
+            </ul>
+            <button
+              class="btn btn-accent btn-block checkout-trigger"
+              type="button"
+              data-plan="pro_79"
+              data-price="79"
+              data-title="Pro Continuous Monitor ($79/mo)"
+            >
+              Start Pro Monitor — $79/mo (Stripe)
+            </button>
+          </article>
+
+          <article class="pricing-card">
+            <div class="plan-tier">Bookkeeper Multi-Client</div>
+            <div class="plan-price">$249<span>/mo</span></div>
+            <p class="plan-desc">Built for fractional bookkeepers &amp; CAS accounting firms.</p>
+            <ul class="plan-features">
+              <li>Unlimited client inboxes (<code>audit-[client]@bill-diff.io</code>)</li>
+              <li>Bulk multi-vendor &amp; multi-entity tracking</li>
+              <li>Automated EIA diesel + shrinkflation alerts across all clients</li>
+              <li>Client-ready recovery ledgers &amp; AR dispute workflows</li>
+            </ul>
+            <button
+              class="btn btn-primary btn-block checkout-trigger"
+              type="button"
+              data-plan="bookkeeper_249"
+              data-price="249"
+              data-title="Bookkeeper Multi-Client ($249/mo)"
+            >
+              Start Multi-Client — $249/mo (Stripe)
+            </button>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Instant AR Credit-Memo Dispute Slide-Over Drawer -->
+    <div id="dispute-backdrop" class="drawer-backdrop hidden"></div>
+    <aside id="dispute-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-eyebrow">Instant AR Credit-Memo Dispute</div>
+          <h3 id="drawer-title">Vendor Credit Email</h3>
+        </div>
+        <button id="close-drawer-btn" class="icon-btn" aria-label="Close dispute drawer">✕</button>
+      </div>
+
+      <div id="drawer-summary" class="drawer-summary"></div>
+
+      <div class="drawer-field-label">Ready-to-Send Email Body (Cites Invoice #, Base-Unit Math &amp; Undisputed Release)</div>
+      <pre id="drawer-email-body" class="email-preview"></pre>
+
+      <div class="drawer-actions">
+        <a id="drawer-mailto-link" class="btn btn-accent" href="#">Open in Mail Client (mailto:)</a>
+        <button id="drawer-copy-btn" class="btn btn-secondary" type="button">Copy Email Text</button>
+        <button id="drawer-smtp-btn" class="btn btn-primary" type="button">Send via SMTP</button>
+      </div>
+      <div id="drawer-action-status" class="drawer-status"></div>
+    </aside>
+
+    <!-- Stripe Checkout Modal (Pro $79/mo & Bookkeeper Multi-Client $249/mo) -->
+    <div id="checkout-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="checkout-modal-title">Stripe Checkout</h3>
+          <button id="close-checkout-modal" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <p class="modal-copy">
+          Reserve your dedicated <code>audit-[org]@bill-diff.io</code> forwarding inbox and launch
+          Stripe Checkout for automated continuous monitoring.
+        </p>
+        <form id="checkout-form" class="monitor-form">
+          <input id="checkout-plan-input" type="hidden" value="pro_79" />
+          <label>
+            Organization / Firm Slug
+            <div class="slug-input-row">
+              <span>audit-</span>
+              <input id="org-slug-input" type="text" value="harbor-bistro" pattern="[a-z0-9-]{2,48}" required />
+              <span>@bill-diff.io</span>
+            </div>
+          </label>
+          <label>
+            AP / Partner Alert Email
+            <input id="customer-email-input" type="email" value="ap@harborbistro.com" required />
+          </label>
+          <div class="modal-actions">
+            <button id="checkout-submit-btn" type="submit" class="btn btn-accent">
+              Continue to Stripe Checkout
+            </button>
+          </div>
+          <div id="checkout-result" class="monitor-result hidden"></div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
