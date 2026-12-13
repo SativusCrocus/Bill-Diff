@@ -18,7 +18,7 @@ For example, a case of mozzarella goes from six 5 lb packs to four. At $96 per c
 
 ## Run locally
 
-Use Node.js 22 or 24 with npm. The browser audit works without a server account or API key.
+Use Node.js 22.13+ on the 22.x line or Node.js 24 with npm. The browser audit works without a server account or API key.
 
 ```sh
 git clone https://github.com/SativusCrocus/Bill-Diff.git
@@ -55,19 +55,20 @@ Use USD amounts and ISO dates. The workspace does no currency conversion.
 
 ## Optional API
 
-The [FastAPI service](backend/main.py) is for local development. Keep it on loopback. It lacks user authentication and tenant isolation. SQLite stores metadata including addresses, invoice references and dispatch amounts. Keep the database outside any public web root.
+The [FastAPI service](backend/main.py) is for local development. Keep it on loopback. It is not a multi-user production deployment. Signed inbound email can store limited metadata in SQLite; keep that database outside any public web root and restrict access.
 
 ```sh
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev]"
+python -m pip install --require-hashes -r requirements-dev.txt
 python -m pytest -q
 uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-- Check [interactive API docs](http://127.0.0.1:8000/docs) for request schemas. The inbound webhook records metadata. The parsing endpoint enforces a store flag and uses local parsing.
-- Checkout is a **preview**. It records a plan selection locally. It cannot charge a card or provision an inbox.
-- Dispatch defaults to a dry run. Setting SMTP_HOST enables real delivery. Keep SMTP credentials server-side and protect the endpoint before enabling delivery. The browser sends draft data only on explicit dispatch.
+- The parsing endpoint enforces a store flag and uses local parsing.
+- Plan preview is read-only. It cannot update an account, charge a card, or provision an inbox.
+- The legacy send route returns HTTP 410 even if old SMTP environment variables remain configured. The browser offers an editable draft in your own email client. Bill-Diff never sends it.
+- Inbound email is disabled unless an operator configures distinct per-tenant secrets in the server-only `BILL_DIFF_WEBHOOK_SECRETS` JSON object. A trusted provider adapter signs the raw body using HMAC-SHA256 over the UTF-8 bytes of `bill-diff:webhook:v1\n<tenant>\n<unix-seconds>\n<delivery-id>\n` followed by that body. Send the values as `X-Bill-Diff-Tenant`, `X-Bill-Diff-Timestamp`, `X-Bill-Diff-Delivery`, and `X-Bill-Diff-Signature` (the last as `sha256=<lowercase hex>`). Use a distinct random secret of at least 32 characters per tenant, out of source control. The API checks a five-minute timestamp window, exact mailbox ownership, a 1 MB cap, and duplicate delivery IDs for 24 hours. No provider is configured by default.
 - The [launch playbook](web/LAUNCH_PLAYBOOK.md) describes proposed services. Prices and performance claims there are planning assumptions.
 
 ## Verification

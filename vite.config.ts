@@ -2,17 +2,17 @@ import { defineConfig } from "vite";
 import { resolve } from "node:path";
 
 export default defineConfig({
-  root: resolve(__dirname, "web"),
-  publicDir: resolve(__dirname, "fixtures"),
+  root: resolve(import.meta.dirname, "web"),
+  publicDir: resolve(import.meta.dirname, "fixtures"),
   build: {
-    outDir: resolve(__dirname, "dist/web"),
+    outDir: resolve(import.meta.dirname, "dist/web"),
     emptyOutDir: true,
     target: "es2022"
   },
   resolve: {
     alias: {
-      "@core": resolve(__dirname, "src"),
-      "@fixtures": resolve(__dirname, "fixtures")
+      "@core": resolve(import.meta.dirname, "src"),
+      "@fixtures": resolve(import.meta.dirname, "fixtures")
     }
   },
   optimizeDeps: {

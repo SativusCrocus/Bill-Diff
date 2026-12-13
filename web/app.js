@@ -288,39 +288,23 @@ $("new").onclick = () => {
     }
   };
 };
-const api =
-  import.meta.env.VITE_API_BASE ||
-  (["127.0.0.1", "localhost"].includes(location.hostname)
-    ? "http://127.0.0.1:8000"
-    : location.origin);
-async function post(path, payload) {
-  const res = await fetch(api + "/api/v1/" + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw Error("Request failed");
-  return res.json();
-}
 $("plans").onclick = () => {
   show(
     "Plan preview",
-    `<p>Local audits are free. Explore proposed monitoring plans. This preview records a selection in the API database. No charge or active mailbox.</p>
- <form><select aria-label="Plan" name="plan_tier"><option value="pro_79">Pro · $79/month</option><option value="bookkeeper_249">Bookkeeper · $249/month</option></select><input name="org_slug" placeholder="Organisation slug" aria-label="Organisation slug" required pattern="[a-z0-9][a-z0-9\\-]{1,48}"><input type="email" name="customer_email" placeholder="Work email" aria-label="Work email" required><button class="primary">Preview with API</button></form>`,
+    `<p>Local audits are free. Explore proposed monitoring plans. A preview does not create a mailbox or charge you.</p>
+ <form><select aria-label="Plan" name="plan_tier"><option value="pro_79">Pro · $79/month</option><option value="bookkeeper_249">Bookkeeper · $249/month</option></select><input name="org_slug" placeholder="Organisation slug" aria-label="Organisation slug" required pattern="[a-z0-9][a-z0-9\\-]{1,48}"><button class="primary">Preview</button></form>`,
   );
   const status = $("status");
-  modal.querySelector("form").onsubmit = async (e) => {
+  modal.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
-    try {
-      const data = await post(
-        "stripe/checkout-session",
-        Object.fromEntries(new FormData(e.target)),
-      );
-      status.textContent = "Preview only · " + data.forwarding_address;
-    } catch {
-      status.textContent =
-        "Preview unavailable. Check your inputs and local API.";
+    const fields = new FormData(e.target);
+    const slug = String(fields.get("org_slug"));
+    if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(slug)) {
+      status.textContent = "Enter a valid organisation slug.";
+      return;
     }
+    const price = fields.get("plan_tier") === "bookkeeper_249" ? "$249/month" : "$79/month";
+    status.textContent = "Preview only · " + price + " · audit-" + slug + "@bill-diff.io";
   };
 };
 $("rows").onclick = (e) => {
@@ -360,7 +344,7 @@ $("rows").onclick = (e) => {
     evidence +
       `<details><summary>Credit draft · ${money(draft.disputed_amount_cents)}</summary><p>Includes all findings on this invoice before credits. Verify amounts, contact details and payment wording.</p><textarea aria-label="Draft" rows="10" id="body"></textarea>
  <div class="actions"><button class="outline" id="copy">Copy draft</button>${demo ? "" : '<button class="primary" id="mail">Open email</button>'}</div>
- ${demo ? "<p>Sending is disabled for sample data.</p>" : '<form><input required type="email" name="to" placeholder="Verified vendor email" aria-label="Verified vendor email"><input required type="email" name="reply_to" placeholder="Your reply email" aria-label="Your reply email"><button class="outline">Send via SMTP</button></form>'}</details>`,
+ <p>${demo ? "Sending is disabled for sample data." : "Review the draft and choose a verified recipient in your email client. Nothing is sent by Bill-Diff."}</p></details>`,
   );
   const status = $("status"),
     body = $("body");
@@ -382,44 +366,5 @@ $("rows").onclick = (e) => {
       encodeURIComponent(subject) +
       "&body=" +
       encodeURIComponent(body.value));
-  modal.querySelector("form").onsubmit = async (e) => {
-    e.preventDefault();
-    const form = e.target,
-      fields = Object.fromEntries(new FormData(form));
-    if (/\[(Organisation|Reply address|Name)\]/.test(body.value)) {
-      status.textContent =
-        "Replace the bracketed contact details in the draft first.";
-      return;
-    }
-    if (
-      !confirm(
-        "Send this draft to " +
-          fields.to +
-          " using the configured API? Live SMTP may deliver immediately.",
-      )
-    )
-      return;
-    const button = form.querySelector("button");
-    button.disabled = true;
-    try {
-      const data = await post("disputes/send", {
-        ...fields,
-        subject,
-        text_body: body.value,
-        html_body: "<pre>" + escape(body.value) + "</pre>",
-        invoice_number: a.invoice_number,
-        disputed_amount_cents: Number(draft.disputed_amount_cents),
-        undisputed_release_cents: Number(draft.undisputed_release_cents),
-      });
-      status.textContent =
-        data.delivery_mode === "smtp_live"
-          ? "Accepted by SMTP."
-          : "Dry run only. No email sent.";
-    } catch {
-      status.textContent =
-        "Delivery unconfirmed. Check the API before retrying.";
-      button.disabled = false;
-    }
-  };
 };
 audit(sample, true);
