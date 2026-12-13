@@ -1,22 +1,28 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import os
 import re
-import smtplib
 import sqlite3
 import uuid
 from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timezone
-from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Iterator
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 DB_PATH = Path(os.environ.get("BILL_DIFF_DB_PATH", "bill_diff.db"))
-AUDIT_ADDRESS_REGEX = re.compile(r"audit-([a-z0-9][a-z0-9-]{1,48})@bill-diff\.io", re.I)
+ORG_PATTERN = r"[a-z0-9][a-z0-9-]{1,48}"
+AUDIT_ADDRESS_REGEX = re.compile(rf"audit-({ORG_PATTERN})@bill-diff\.io", re.I)
+WEBHOOK_WINDOW_SECONDS = 300
+DELIVERY_RETENTION_SECONDS = 86_400
+MAX_WEBHOOK_BYTES = 1_000_000
 
 EIA_DIESEL_SERIES_ID = "PET.EMD_EPD2D_PTE_NUS_DPG.W"
 EIA_DIESEL_WEEKLY_USD: dict[str, float] = {
@@ -90,15 +96,18 @@ def init_db(db_path: Path | None = None) -> None:
         )
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS dispute_dispatches (
-                dispatch_id TEXT PRIMARY KEY,
-                vendor_ar_email TEXT NOT NULL,
-                invoice_number TEXT NOT NULL,
-                disputed_amount_cents INTEGER NOT NULL,
-                undisputed_release_cents INTEGER NOT NULL,
-                delivery_mode TEXT NOT NULL,
-                sent_at TEXT NOT NULL
+            CREATE TABLE IF NOT EXISTS inbound_webhook_deliveries (
+                org_slug TEXT NOT NULL,
+                delivery_id TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                PRIMARY KEY (org_slug, delivery_id)
             )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS inbound_webhook_expiry
+                ON inbound_webhook_deliveries (expires_at)
             """
         )
         conn.commit()
@@ -116,11 +125,11 @@ def get_db() -> Iterator[sqlite3.Connection]:
 
 
 class InboundEmailWebhook(BaseModel):
-    to: str = Field(..., description="Recipient address e.g. audit-acme@bill-diff.io")
-    from_email: str = Field(..., alias="from")
-    subject: str = ""
+    to: str = Field(..., max_length=100, description="Dedicated audit mailbox")
+    from_email: str = Field(..., alias="from", min_length=1, max_length=320)
+    subject: str = Field(default="", max_length=998)
     text_body: str = ""
-    attachments: list[dict[str, Any]] = Field(default_factory=list)
+    attachments: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
 
     model_config = {"populate_by_name": True}
 
@@ -138,17 +147,6 @@ class ZdrParsePayload(BaseModel):
         if v is not False:
             raise ValueError("ZDR policy violation: store must strictly be false")
         return v
-
-
-class SmtpDisputeRequest(BaseModel):
-    to: str
-    reply_to: str = "ap@company.com"
-    invoice_number: str
-    subject: str
-    text_body: str
-    html_body: str
-    disputed_amount_cents: int
-    undisputed_release_cents: int
 
 
 class StripeCheckoutRequest(BaseModel):
@@ -169,7 +167,7 @@ app = FastAPI(
     lifespan=lifespan,
     title="bill-diff API",
     version="1.0.0",
-    description="Stateless vendor invoice diffing backend: audit-[org]@bill-diff.io forwarding, ZDR store=false fallback parsing, SMTP dispute dispatch, and Pro ($79/mo) / Bookkeeper Multi-Client ($249/mo) Stripe Checkout.",
+    description="Signed invoice intake, stateless parsing and read-only plan previews. No live email or billing.",
 )
 
 app.add_middleware(
@@ -201,20 +199,93 @@ def get_eia_diesel() -> dict[str, Any]:
     }
 
 
+def webhook_secret(org_slug: str) -> bytes:
+    """A distinct secret per trusted provider/tenant; no permissive default."""
+    try:
+        mapping = json.loads(os.environ.get("BILL_DIFF_WEBHOOK_SECRETS", "{}"))
+        secret = mapping.get(org_slug) if isinstance(mapping, dict) else None
+    except ValueError:
+        secret = None
+    if (
+        not isinstance(secret, str)
+        or not 32 <= len(secret) <= 256
+        or sum(value == secret for value in mapping.values()) != 1
+    ):
+        raise HTTPException(401, "Invalid inbound webhook authentication")
+    return secret.encode("utf-8")
+
+
+async def authenticated_webhook(request: Request) -> tuple[str, str, int, InboundEmailWebhook]:
+    org = request.headers.get("x-bill-diff-tenant", "")
+    stamp = request.headers.get("x-bill-diff-timestamp", "")
+    delivery = request.headers.get("x-bill-diff-delivery", "")
+    signature = request.headers.get("x-bill-diff-signature", "")
+    if not (
+        re.fullmatch(ORG_PATTERN, org)
+        and re.fullmatch(r"[0-9]{1,12}", stamp)
+        and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", delivery)
+        and re.fullmatch(r"sha256=[a-f0-9]{64}", signature)
+    ):
+        raise HTTPException(401, "Invalid inbound webhook authentication")
+
+    now = int(datetime.now(timezone.utc).timestamp())
+    timestamp = int(stamp)
+    if abs(now - timestamp) > WEBHOOK_WINDOW_SECONDS:
+        raise HTTPException(401, "Invalid inbound webhook authentication")
+
+    secret = webhook_secret(org)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_WEBHOOK_BYTES:
+            raise HTTPException(413, "Inbound payload too large")
+        body.extend(chunk)
+    prefix = f"bill-diff:webhook:v1\n{org}\n{stamp}\n{delivery}\n".encode("ascii")
+    expected = hmac.new(secret, prefix, hashlib.sha256)
+    expected.update(body)
+    if not hmac.compare_digest(expected.hexdigest(), signature.removeprefix("sha256=")):
+        raise HTTPException(401, "Invalid inbound webhook authentication")
+
+    try:
+        payload = InboundEmailWebhook.model_validate_json(bytes(body))
+    except (ValidationError, ValueError):
+        raise HTTPException(422, "Invalid inbound webhook payload") from None
+    match = AUDIT_ADDRESS_REGEX.fullmatch(payload.to)
+    if not match or match.group(1).lower() != org:
+        raise HTTPException(403, "Mailbox is outside the authorized tenant")
+    return org, delivery, timestamp, payload
+
+
 @app.post("/api/v1/inbound-email")
-def ingest_inbound_email(payload: InboundEmailWebhook) -> dict[str, Any]:
-    match = AUDIT_ADDRESS_REGEX.search(payload.to)
-    if not match:
-        raise HTTPException(
-            status_code=400,
-            detail="Recipient must match audit-[org]@bill-diff.io",
-        )
-    org_slug = match.group(1).lower()
+async def ingest_inbound_email(request: Request) -> dict[str, Any]:
+    org_slug, delivery, timestamp, payload = await authenticated_webhook(request)
+    return await run_in_threadpool(store_inbound_email, org_slug, delivery, timestamp, payload)
+
+
+def store_inbound_email(
+    org_slug: str, delivery: str, timestamp: int, payload: InboundEmailWebhook
+) -> dict[str, Any]:
+    now_dt = datetime.now(timezone.utc)
+    now_epoch = int(now_dt.timestamp())
+    if abs(now_epoch - timestamp) > WEBHOOK_WINDOW_SECONDS:
+        raise HTTPException(401, "Invalid inbound webhook authentication")
     forwarding_address = f"audit-{org_slug}@bill-diff.io"
-    now = datetime.now(timezone.utc).isoformat()
+    now = now_dt.isoformat()
     event_id = f"evt_{uuid.uuid4().hex[:12]}"
 
     with get_db() as conn:
+        conn.execute(
+            "DELETE FROM inbound_webhook_deliveries WHERE expires_at < ?",
+            (now_epoch,),
+        )
+        accepted = conn.execute(
+            """
+            INSERT OR IGNORE INTO inbound_webhook_deliveries (org_slug, delivery_id, expires_at)
+            VALUES (?, ?, ?)
+            """,
+            (org_slug, delivery, now_epoch + DELIVERY_RETENTION_SECONDS),
+        )
+        if accepted.rowcount == 0:
+            return {"status": "DUPLICATE_IGNORED", "raw_payload_stored": False}
         conn.execute(
             """
             INSERT OR IGNORE INTO org_mailboxes (org_slug, forwarding_address, plan_tier, created_at)
@@ -334,58 +405,10 @@ def zdr_fallback_parse(payload: ZdrParsePayload, response: Response) -> dict[str
     }
 
 
-@app.post("/api/v1/disputes/send")
-def send_smtp_dispute(req: SmtpDisputeRequest) -> dict[str, Any]:
-    dispatch_id = f"dsp_{uuid.uuid4().hex[:12]}"
-    now = datetime.now(timezone.utc).isoformat()
-    smtp_host = os.environ.get("SMTP_HOST")
-
-    if smtp_host:
-        smtp_port = int(os.environ.get("SMTP_PORT", "587"))
-        smtp_user = os.environ.get("SMTP_USER", "")
-        smtp_pass = os.environ.get("SMTP_PASS", "")
-        msg = EmailMessage()
-        msg["Subject"] = req.subject
-        msg["From"] = smtp_user or req.reply_to
-        msg["To"] = req.to
-        msg["Reply-To"] = req.reply_to
-        msg.set_content(req.text_body)
-        msg.add_alternative(req.html_body, subtype="html")
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
-            server.starttls()
-            if smtp_user and smtp_pass:
-                server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-        delivery_mode = "smtp_live"
-    else:
-        delivery_mode = "smtp_dry_run"
-
-    with get_db() as conn:
-        conn.execute(
-            """
-            INSERT INTO dispute_dispatches
-                (dispatch_id, vendor_ar_email, invoice_number, disputed_amount_cents,
-                 undisputed_release_cents, delivery_mode, sent_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                dispatch_id,
-                req.to,
-                req.invoice_number,
-                req.disputed_amount_cents,
-                req.undisputed_release_cents,
-                delivery_mode,
-                now,
-            ),
-        )
-
-    return {
-        "dispatch_id": dispatch_id,
-        "delivery_mode": delivery_mode,
-        "to": req.to,
-        "invoice_number": req.invoice_number,
-        "sent_at": now,
-    }
+@app.post("/api/v1/disputes/send", include_in_schema=False)
+def send_smtp_dispute() -> None:
+    # Fail closed even if an old deployment still has SMTP_* secrets configured.
+    raise HTTPException(410, "Live dispatch is disabled; review and send the draft from your email client.")
 
 
 @app.post("/api/v1/stripe/checkout-session")
@@ -400,19 +423,6 @@ def create_stripe_checkout_session(req: StripeCheckoutRequest) -> dict[str, Any]
     session_id = f"cs_preview_{uuid.uuid4().hex[:24]}"
     forwarding_address = f"audit-{req.org_slug}@bill-diff.io"
     now = datetime.now(timezone.utc).isoformat()
-
-    with get_db() as conn:
-        conn.execute(
-            """
-            INSERT INTO org_mailboxes (org_slug, forwarding_address, plan_tier, stripe_session_id, created_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(org_slug) DO UPDATE SET
-                plan_tier = excluded.plan_tier,
-                stripe_session_id = excluded.stripe_session_id
-            """,
-            (req.org_slug, forwarding_address, plan_info["db_tier"], session_id, now),
-        )
-
 
     return {
         "session_id": session_id,

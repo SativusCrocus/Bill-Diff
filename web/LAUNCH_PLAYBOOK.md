@@ -7,7 +7,7 @@
 - **Zero-Trust Moat**: *"100% Local Browser Math — Your Invoices Never Leave Your Device."* All PDF text extraction (`pdfjs-dist` Web Worker) and deterministic BigInt diffing run strictly client-side on the free tier.
 - **Pricing Ladder**:
   - **Free Local Scan ($0/mo)**: Unlimited local 3-PDF manual drops, catch-weight false-positive suppression, instant `mailto:` AR credit-memo drafts.
-  - **Pro Continuous Monitor ($79/mo)**: Dedicated `audit-[org]@bill-diff.io` forwarding inbox, automated US EIA weekly diesel index (`PET.EMD_EPD2D_PTE_NUS_DPG.W`) checks, unlimited PDFs, one-click SMTP dispute dispatch.
+  - **Pro Continuous Monitor ($79/mo)**: Dedicated `audit-[org]@bill-diff.io` forwarding inbox, automated US EIA weekly diesel index (`PET.EMD_EPD2D_PTE_NUS_DPG.W`) checks, unlimited PDFs, reviewed email drafts (no live dispatch).
   - **Bookkeeper Multi-Client ($249/mo)**: Unlimited client inboxes (`audit-[client]@bill-diff.io`), bulk multi-vendor tracking, client-ready recovery ledgers across entire CAS portfolios.
 
 ---
