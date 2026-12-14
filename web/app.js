@@ -245,11 +245,79 @@ $("info").onclick = () =>
     "Potential recovery",
     `<p>Gross findings of ${money(report.gross_overcharge_cents)} less ${money(report.credited_offset_cents)} in matched credits. Review each amount against your original documents before requesting credit.</p><p>Category percentages use the gross total. Select a category to filter the ledger.</p>`,
   );
-$("help").onclick = () =>
+const filmUrl = new URL("../docs/Bill-Diff-Walkthrough.mp4", import.meta.url).href;
+const posterUrl = new URL("../docs/walkthrough.webp", import.meta.url).href;
+modal.addEventListener("close", () => {
+  modal.querySelector("video")?.pause();
+  modal.classList.remove("cinema");
+});
+$("help").onclick = () => {
   show(
     "Audit guide",
-    "<h3>Compare invoices</h3><p>Choose New audit and include past invoices alongside current ones. Use structured JSON, CSV or up to three text PDFs. Scanned images need OCR first.</p><h3>Check the evidence</h3><p>Open an invoice to verify its rows. Open a finding to see the calculation and copy a credit request. Controls explain weight changes excluded from the total.</p><h3>Keep a record</h3><p>Export CSV saves the current filtered list. Imports stay in memory until you replace them or reload. Email and plan previews are separate actions.</p>",
+    '<button class="primary" id="watch">Watch walkthrough · 1 min 06 sec</button><h3>Compare invoices</h3><p>Choose New audit and include past invoices alongside current ones. Use structured JSON, CSV or up to three text PDFs. Scanned images need OCR first.</p><h3>Check the evidence</h3><p>Open an invoice to verify its rows. Open a finding to see the calculation and copy a credit request. Controls explain weight changes excluded from the total.</p><h3>Keep a record</h3><p>Export CSV saves the current filtered list. Imports stay in memory until you replace them or reload. Email and plan previews are separate actions.</p>',
   );
+  $("watch").onclick = () => {
+    modal.classList.add("cinema");
+    show("Bill-Diff walkthrough", `
+      <video aria-label="Invoice review and browser architecture" controls playsinline preload="none"></video>
+      <div class="chapters" aria-label="Video chapters">
+        <button data-time="0">00:00 · The price change</button>
+        <button data-time="6">00:06 · Import</button>
+        <button data-time="18">00:18 · Review</button>
+        <button data-time="29">00:29 · Calculation</button>
+        <button data-time="35">00:35 · Draft and export</button>
+        <button data-time="48">00:48 · Architecture</button>
+      </div>
+      <a download id="save-film">Download MP4</a>`);
+    const player = modal.querySelector("video");
+    player.poster = posterUrl;
+
+    $("save-film").href = filmUrl;
+    const start = () => player.play().catch(() => {
+      if (modal.open && player.isConnected) {
+        $("status").textContent = "Use the player controls or download the MP4 to watch.";
+      }
+    });
+    // A local URL also supports chapter jumps on hosts without byte ranges.
+    const request = new AbortController();
+    let localUrl;
+    let chapter = 0;
+    modal.addEventListener("close", () => {
+      request.abort();
+      if (localUrl) URL.revokeObjectURL(localUrl);
+      player.removeAttribute("src");
+      player.load();
+    }, { once: true });
+    modal.querySelectorAll("[data-time]").forEach((button) => {
+      button.onclick = () => {
+        chapter = Number(button.dataset.time);
+        if (player.readyState >= 1) {
+          player.currentTime = chapter;
+          start();
+        }
+      };
+    });
+    $("status").textContent = "Loading walkthrough…";
+    fetch(filmUrl, { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw Error("Video unavailable");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (request.signal.aborted) return;
+        $("status").textContent = "";
+        localUrl = URL.createObjectURL(blob);
+        player.addEventListener("loadedmetadata", () => {
+          player.currentTime = chapter;
+        }, { once: true });
+        player.src = localUrl;
+        start();
+      })
+      .catch(() => {
+        if (!request.signal.aborted) $("status").textContent = "Could not load the video. Try the MP4 download.";
+      });
+  };
+};
 $("new").onclick = () => {
   show(
     "New audit",

@@ -6,6 +6,14 @@
 
 [Run locally](#run-locally) · [Sample data](fixtures/sample_90d_invoices.json) · [Detection rules](#detection-rules) · [API boundaries](#optional-api) · [CI](https://github.com/SativusCrocus/Bill-Diff/actions)
 
+## Watch the walkthrough
+
+[![Same price, smaller case. Watch the Bill-Diff audit in 66 seconds.](docs/walkthrough.webp)](https://raw.githubusercontent.com/SativusCrocus/Bill-Diff/main/docs/Bill-Diff-Walkthrough.mp4)
+
+[Watch or download the 1080p recording](https://raw.githubusercontent.com/SativusCrocus/Bill-Diff/main/docs/Bill-Diff-Walkthrough.mp4) · [Read the walkthrough](docs/walkthrough.md)
+
+Follow one sample invoice from import to a $128 finding. The final section shows how the browser compares line items and where the optional API fits. Open **Audit guide → Watch walkthrough** in the app to jump to a chapter.
+
 ## Try the sample
 
 [Desktop view](docs/desktop.webp) · [Mobile view](docs/mobile.webp)

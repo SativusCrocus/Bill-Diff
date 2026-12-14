@@ -819,3 +819,33 @@ textarea {
 #amount {
   overflow-wrap: anywhere;
 }
+#watch {
+  margin-top: 20px;
+}
+dialog.cinema {
+  width: min(1080px, 95vw);
+  padding: clamp(12px, 2vw, 24px);
+}
+.cinema video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 62dvh;
+  background: #06211e;
+  border-radius: 12px;
+}
+.chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.chapters button {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: #e8f4eb;
+}
+.chapters button:hover {
+  background: var(--lime);
+}
