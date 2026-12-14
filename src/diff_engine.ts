@@ -1,3 +1,4 @@
+import {commodity} from './diff/market.js'
 import {
   HORIZONTAL_TOLERANCE_CENTS,
   VERTICAL_TOLERANCE_CENTS,
@@ -56,6 +57,8 @@ export const DEFAULT_EIA_DIESEL_WEEKLY_USD: Record<string, number> = {
 };
 
 export interface DiffOptions {
+  shield?: boolean;
+  lookbackDays?: number;
   /** Optional custom EIA weekly diesel prices ($/gal) keyed by YYYY-MM-DD */
   eiaDieselByDate?: Record<string, number>;
 }
@@ -223,6 +226,7 @@ export function runDiffEngine(
     // (vendor_canonical, total_stated ±$0.01, service_date ±7d) +
     // (Levenshtein <= 2 OR >= 80% Jaccard line-item overlap)
     const duplicateOf = acceptedPriorInvoices.find((prior) => {
+      if (options?.shield && inv.invoice_number !== prior.invoice_number) return false;
       if (prior.vendor_canonical !== inv.vendor_canonical) return false;
       if (absBigInt(prior.total_stated_cents - inv.total_stated_cents) > 1n) {
         return false;
@@ -235,7 +239,7 @@ export function runDiffEngine(
       return editDist <= 2 || jaccard >= 0.8;
     });
 
-    if (duplicateOf) {
+    if (duplicateOf && (!options?.shield || inv.invoice_number === duplicateOf.invoice_number)) {
       const editDist = levenshteinDistance(
         duplicateOf.invoice_number,
         inv.invoice_number
@@ -280,7 +284,7 @@ export function runDiffEngine(
     // 2. ARITHMETIC_ERROR from horizontal & vertical checksum gates
     let horizontalOverchargeSum = 0n;
     for (const fail of checksum.horizontal_failures) {
-      if (fail.delta_cents > HORIZONTAL_TOLERANCE_CENTS) {
+      if (fail.delta_cents > (options?.shield ? 5n : HORIZONTAL_TOLERANCE_CENTS)) {
         horizontalOverchargeSum += fail.delta_cents;
         anomalies.push({
           anomaly_id: nextAnomalyId("MATH"),
@@ -314,7 +318,7 @@ export function runDiffEngine(
     if (
       !checksum.vertical_passed &&
       checksum.vertical_delta_cents > VERTICAL_TOLERANCE_CENTS &&
-      horizontalOverchargeSum === 0n
+      (options?.shield || horizontalOverchargeSum === 0n)
     ) {
       anomalies.push({
         anomaly_id: nextAnomalyId("MATH"),
@@ -343,8 +347,8 @@ export function runDiffEngine(
       });
     }
 
-    const lookbackDays = getLookbackDays(inv.vertical);
-    const deadbandPct = getDeadbandPercent(inv.vertical);
+    const lookbackDays = options?.lookbackDays ?? getLookbackDays(inv.vertical);
+    const defaultBand = getDeadbandPercent(inv.vertical);
     const priorVendorInvoices = acceptedPriorInvoices.filter(
       (p) =>
         p.vendor_canonical === inv.vendor_canonical &&
@@ -357,6 +361,7 @@ export function runDiffEngine(
 
     // 3. Line-item diffing
     for (const line of inv.lines) {
+      let deadbandPct = defaultBand;
       if (line.line_type === "TAX" || line.line_type === "DEDUCTION_OR_CREDIT") {
         continue;
       }
@@ -377,7 +382,7 @@ export function runDiffEngine(
         );
 
         if (
-          priorVendorInvoices.length >= 2 &&
+          (priorVendorInvoices.length >= 2 || (options?.shield && (priorVendorInvoices.length >= 1 || quotes.some(q=>q.vendor_canonical===inv.vendor_canonical && q.invoice_date<=inv.invoice_date)))) &&
           priorOccurrences === 0 &&
           !hasQuoteApproval &&
           line.billed_extended_cents > 0n
@@ -516,6 +521,8 @@ export function runDiffEngine(
           Number(anchor.unit_price_micro)) *
         100;
 
+      if(options?.shield && inv.vertical==='staples' && !commodity(line.description)
+        && line.pack_info.units_per_case_micro >= anchor.units_per_case_micro) deadbandPct=4;
       if (pctVariance <= deadbandPct) {
         // Record suppressed catch-weight controls for audit transparency
         if (line.is_catch_weight) {

@@ -16,3 +16,8 @@ coverage/
 *.sqlite*
 *.pem
 *.key
+
+.wrangler/
+.dev.vars*
+web/public/ocr/
+.env.local

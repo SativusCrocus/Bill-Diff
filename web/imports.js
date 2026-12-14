@@ -1,5 +1,4 @@
 import Papa from "papaparse";
-import { CacheEd2Registry } from "../src/index.ts";
 
 function csv(text, filename) {
   const parsed = Papa.parse(text, {
@@ -48,7 +47,11 @@ function csv(text, filename) {
       billed_extended: Number(row.billed_extended),
       actual_weight: row.actual_weight ? Number(row.actual_weight) : undefined,
     };
-    if (![line.quantity, line.billed_unit_price, line.billed_extended].every(Number.isFinite))
+    if (
+      ![line.quantity, line.billed_unit_price, line.billed_extended].every(
+        Number.isFinite,
+      )
+    )
       throw Error("Check CSV quantities and amounts.");
     doc.lines.push(line);
     doc.total_stated = Number(
@@ -62,20 +65,13 @@ export async function readFiles(files) {
   if (!files.length) throw Error("Select at least one file.");
   if (files.filter((f) => /\.pdf$/i.test(f.name)).length > 3)
     throw Error("Choose up to three PDFs per audit.");
-  const docs = [],
-    registry = new CacheEd2Registry();
+  const docs = [];
   for (const file of files) {
     let batch;
     if (/\.csv$/i.test(file.name)) batch = csv(await file.text(), file.name);
     else if (/\.json$/i.test(file.name))
       batch = [].concat(JSON.parse(await file.text()));
-    else if (/\.pdf$/i.test(file.name)) {
-      const { extractPdfTextInBrowser } = await import("./pdf_worker");
-      const { fullText } = await extractPdfTextInBrowser(file);
-      batch = [
-        (await registry.parseWithFallback(fullText, file.name)).document,
-      ];
-    } else throw Error("Use PDF, CSV or JSON files.");
+    else throw Error("Use CSV or JSON files.");
     if (!batch.length) throw Error("No invoices found.");
     for (const doc of batch) {
       if (!Array.isArray(doc?.lines) || !doc.lines.length)
