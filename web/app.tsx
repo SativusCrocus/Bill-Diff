@@ -471,7 +471,7 @@ function App() {
             className="demo"
             onClick={() => start("public")}
           >
-            Test on 2 real redacted Sysco invoices →
+            Try selected lines from two Sysco invoices →
           </button>
           <small className="source">
             Selected lines from public records · Identifiers removed
@@ -580,7 +580,8 @@ function App() {
         <p>{guides[tab][1]}</p>
       </section>
       <footer>
-        Audit results stay in this browser until cleared or replaced. USD only.{" "}
+        <a href="/wholesaler-price-creep-checker/" target="_blank" rel="noopener">Compare pack prices</a>
+        <span>Invoice audit · USD only</span>
         <button onClick={() => V(true)}>Watch the original walkthrough</button>
       </footer>
       {video && (
