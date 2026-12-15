@@ -11,18 +11,34 @@
     "build:lib": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "predev": "node scripts/assets.mjs",
+    "prebuild": "node scripts/assets.mjs",
+    "edge:check": "wrangler deploy --dry-run --outdir dist/edge"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "papaparse": "^5.7.1",
-    "pdfjs-dist": "^4.4.168"
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.4.168",
+    "postal-mime": "^4.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261211.1",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^5.6.3",
     "vite": "8.4.2",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"

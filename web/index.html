@@ -3,104 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Bill-Diff · Invoice audit</title>
+    <meta name="referrer" content="no-referrer" />
+    <title>Bill-Diff · Compare vendor invoices</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <header>
-      <div class="wrap bar">
-        <a href="./" class="brand"
-          ><svg viewBox="0 0 40 40">
-            <rect width="40" height="40" rx="11" fill="#123e35" />
-            <path fill="#c7fc84" d="M13 9h20l-6 9H7zm0 13h20l-6 9H7z" /></svg
-          >Bill-Diff</a
-        >
-        <nav aria-label="Workspace">
-          <button id="overview" aria-pressed="true">
-            <i data-icon="grid"></i>Overview</button
-          ><button id="invoices"><i data-icon="file"></i>Invoices</button
-          ><button id="controls"><i data-icon="shield"></i>Controls</button>
-        </nav>
-        <div class="right">
-          <span class="local"><b></b>On device</span
-          ><button id="plans">Plans</button
-          ><button id="help" aria-label="Audit guide">
-            <i data-icon="help"></i>
-          </button>
-        </div>
-      </div>
-    </header>
-    <main class="wrap">
-      <div class="heading">
-        <div>
-          <div class="eyebrow" id="source"></div>
-          <h1>Audit overview</h1>
-        </div>
-        <div class="actions">
-          <button id="export" class="outline">
-            <i data-icon="download"></i>Export CSV</button
-          ><button id="new" class="primary">
-            <i data-icon="plus"></i>New audit
-          </button>
-        </div>
-      </div>
-      <div class="summary">
-        <section class="hero">
-          <svg
-            id="waves"
-            aria-hidden="true"
-            viewBox="0 0 520 250"
-            preserveAspectRatio="none"
-          ></svg>
-          <h2>
-            Potential recovery
-            <button aria-label="Explain potential recovery" id="info">
-              <i data-icon="info"></i>
-            </button>
-          </h2>
-          <div id="amount"></div>
-          <p id="offset"></p>
-          <div class="stats" id="stats"></div>
-        </section>
-        <section class="breakdown">
-          <h2>Flagged amounts <span>Gross · USD</span></h2>
-          <div class="track" id="track"></div>
-          <div id="legend"></div>
-        </section>
-      </div>
-      <section class="ledger">
-        <div class="tools">
-          <h2 id="title"></h2>
-          <div class="actions">
-            <label class="search"
-              ><i data-icon="search"></i
-              ><input
-                id="query"
-                type="search"
-                placeholder="Search findings"
-                aria-label="Search ledger"
-            /></label>
-            <label class="select"
-              ><i data-icon="filter"></i
-              ><select id="category" aria-label="Filter by category">
-                <option value="">All categories</option>
-              </select></label
-            >
-          </div>
-        </div>
-        <div id="rows" aria-live="polite"></div>
-      </section>
-      <footer>
-        Bill-Diff <span>Local workspace · Refreshing restores the sample</span>
-      </footer>
-    </main>
-    <dialog id="modal" aria-labelledby="dialog-title">
-      <div class="dialog-head">
-        <h2 id="dialog-title"></h2>
-        <button aria-label="Close" id="close"><i data-icon="close"></i></button>
-      </div>
-      <div id="content"></div>
-    </dialog>
-    <script type="module" src="./app.js"></script>
+    <div id="root"></div>
+    <script type="module" src="./app.tsx"></script>
   </body>
 </html>

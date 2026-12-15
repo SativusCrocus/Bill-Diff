@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
     "strict": true,
+    "jsx":"react-jsx", "types":["node","vite/client"],
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
@@ -20,6 +21,6 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
-  "include": ["src/**/*.ts", "web/**/*.ts", "tests/**/*.ts", "fixtures/**/*.json"],
+  "include": ["src/**/*.ts", "worker/**/*.ts", "web/**/*.tsx", "web/**/*.ts", "tests/**/*.ts", "fixtures/**/*.json"],
   "exclude": ["node_modules", "dist"]
 }

@@ -1,3 +1,53 @@
+# Bill-Diff | 90-day launch playbook
+
+The public example uses [selected invoice facts](../docs/sample-sources.md). Use the separate simulation for price changes. Show potential adjustments and confirmed credits as different figures. Never describe simulated findings as customer recoveries. Do not solicit unredacted bills in posts or direct messages.
+
+## Cadence
+
+| Days | Activity | Decision |
+| --- | --- | --- |
+| 1–7 | Complete the [staging checklist](../docs/edge.md). Test two anonymised invoices from each supported layout, one scan, one mixed-weight bill and one credit. | Halt on any cross-account data, misdirected email or incorrect unlock. |
+| 8–14 | Observe five operators using the local scanner. Record time to first finding, unreadable rows and manual corrections with permission. | Fix ingestion before increasing outreach. |
+| 15–21 | Invite five bookkeepers to check the same synthetic accounts. Ask them to validate amounts and the one-page report. | Compare reviewer verdicts with each classification. |
+| 22–30 | Contact ten relevant ProAdvisors individually. Post one disclosed educational example where community rules allow. Follow up once after seven days. | Keep a log of replies and opt-outs. |
+| 31–45 | Run two weekly office hours. Review ten disputed lines each Friday. Keep price movements separate from arithmetic errors. | Revise commodity rules when manual reviewers disagree. |
+| 46–60 | Pilot authorised forwarding and Stripe test renewals. Measure OCR spend, read failures, unpaired credits and duplicate alerts weekly. | Expand only after billing, consent, routing and recovery tests pass. |
+| 61–75 | Offer the partner report to participating practices. Check their own names, client separation and export accuracy. | Track active practices, reports delivered and verified credits. |
+| 76–90 | Review renewals, pauses and cancellations. Reconcile provider charges, spend per audited page and collected subscription revenue. | Decide whether to grow, change pricing or narrow supported layouts. |
+
+Every Monday review the prior week's aggregate counts. On Wednesday interview one willing reviewer. On Friday reconcile flagged, disputed and recovered dollars against supporting records. Keep source invoices out of outreach tracking.
+
+## ProAdvisor outreach
+
+This is newly written copy for the current offer. No original ProAdvisor script was available for transcription.
+
+**Subject** Would you check a two-invoice comparison for one restaurant client?
+
+Hi {{FirstName}},
+
+I build Bill-Diff. A supplier can keep a case at $96 while changing it from 30 lb to 20 lb. That moves the unit price from $3.20 to $4.80 per pound.
+
+Would you try the public example and tell me whether the evidence would help at month-end? Your first two invoices can be compared in the browser without a login. The free receipt shows the second-largest finding when there are at least two. Cloud OCR is optional and asks first.
+
+The Partner plan is $249 per month and includes a one-page report under your practice name. Please use the example instead of emailing client invoices.
+
+{{Link}}
+
+Thanks,
+{{SenderName}}
+
+## Reddit post for the current release
+
+**Title** How do you check whether the quantity inside a case changed?
+
+I build Bill-Diff, and I’m testing how bookkeepers check pack sizes. Here’s a made-up example. A case is still $96, but six 5 lb bags become four. The price per pound is now $4.80 instead of $3.20. On four new cases the difference is $128 against the old unit rate.
+
+I’d check the agreement and delivery slip before requesting a credit. Fresh food prices and variable-weight deliveries need separate checks. Which detail do you usually trust when the SKU changes?
+
+## Original repository copy, preserved verbatim
+
+The historical scripts below predate the current product. They contain obsolete claims about results, addresses, prices and limits. Keep them for reference only. Do not send them as current product claims.
+
 > Historical launch concepts. Pricing, outreach claims and proposed integrations are unverified. See the README for implemented features.
 
 # bill-diff User Acquisition & Launch Playbook

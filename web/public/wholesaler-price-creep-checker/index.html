@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supplier price creep calculator | Bill-Diff</title>
+<meta name="description" content="Compare two cases using the same unit, such as pounds, kilos or individual items. The example changes from six 5 lb bags to four."><link rel="stylesheet" href="../field-guide.css"></head>
+<body><main><nav><a href="/">Bill-Diff</a><small>WORKED EXAMPLE</small></nav>
+<h1>Supplier price creep calculator</h1><p>Compare two cases using the same unit, such as pounds, kilos or individual items. The example changes from six 5 lb bags to four.</p>
+
+<article>
+<header><select aria-label="Currency symbol"><option>GBP</option><option>USD</option></select><button id="reset">Reset example</button></header>
+<fieldset><legend>Previous case</legend><label>Case price<input type="number" step="any" value="42"></label><label>Total units per case<input type="number" step="any" value="30"></label></fieldset>
+<fieldset><legend>Current case</legend><label>Case price<input type="number" step="any" value="42"></label><label>Total units per case<input type="number" step="any" value="20"></label></fieldset>
+<section aria-live="polite"><strong></strong><span></span></section>
+<noscript>Enable JavaScript for live results. £42 divided by 30 lb is £1.40/lb. At 20 lb the price is £2.10/lb, up 50%.</noscript>
+</article>
+<p>Divide each price by its case contents. Check the specification, discounts and agreed price before requesting a credit. A change alone does not establish a billing error.</p>
+<a class="cta" href="/">Try the USD invoice audit →</a>
+<p><small>Changing currency only changes the symbol. This calculator uses no documents. The separate invoice audit offers optional cloud OCR.</small></p>
+<script src="calculator.js"></script>
+</main></body></html>
